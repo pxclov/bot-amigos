@@ -1,93 +1,93 @@
 import { ChannelType, Client, EmbedBuilder, Events, GatewayIntentBits, Partials, PermissionFlagsBits } from 'discord.js';
-import { readConfig } from './config.js';
-import { createHandlers } from './events.js';
+import { lerConfiguracao } from './config.js';
+import { criarManipuladores } from './events.js';
 
-let config;
+let configuracao;
 try {
-  config = readConfig();
-} catch (error) {
-  console.error(error.message);
+  configuracao = lerConfiguracao();
+} catch (erro) {
+  console.error(erro.message);
   process.exit(1);
 }
 
-function reportError(context, error) {
-  const message = String(error?.message ?? error).replaceAll(config.token, '[TOKEN OCULTO]');
-  console.error(`[${new Date().toISOString()}] ${context}: ${message}`);
+function registrarErro(contexto, erro) {
+  const mensagem = String(erro?.message ?? erro).replaceAll(configuracao.token, '[TOKEN OCULTO]');
+  console.error(`[${new Date().toISOString()}] ${contexto}: ${mensagem}`);
 }
 
-const client = new Client({
+const cliente = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration],
   partials: [Partials.GuildMember, Partials.User],
   allowedMentions: { parse: [] },
 });
 
-async function getLogChannel(channelId) {
-  const channel = await client.channels.fetch(channelId);
-  if (!channel || channel.guildId !== config.guildId || channel.type !== ChannelType.GuildText) {
-    throw new Error(`O canal de logs ${channelId} deve ser um canal de texto do servidor configurado.`);
+async function obterCanalLogs(idCanal) {
+  const canal = await cliente.channels.fetch(idCanal);
+  if (!canal || canal.guildId !== configuracao.idServidor || canal.type !== ChannelType.GuildText) {
+    throw new Error(`O canal de logs ${idCanal} deve ser um canal de texto do servidor configurado.`);
   }
-  return channel;
+  return canal;
 }
 
-async function sendLog(data, category = 'moderation') {
-  const channel = await getLogChannel(config.logChannelIds[category]);
-  await channel.send({
-    embeds: [new EmbedBuilder(data).setTimestamp().setFooter({ text: 'Logs do servidor' })],
+async function enviarLog(dados, categoria = 'moderacao') {
+  const canal = await obterCanalLogs(configuracao.idsCanaisLogs[categoria]);
+  await canal.send({
+    embeds: [new EmbedBuilder(dados).setTimestamp().setFooter({ text: 'Logs do servidor' })],
     allowedMentions: { parse: [] },
   });
 }
 
-async function validateServer() {
-  const guild = await client.guilds.fetch(config.guildId);
-  const me = await guild.members.fetchMe();
-  const role = await guild.roles.fetch(config.memberRoleId);
-  if (!role || role.id === guild.id || role.managed) throw new Error('MEMBER_ROLE_ID precisa ser um cargo comum, como Membro.');
-  if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('O bot precisa de Gerenciar Cargos.');
-  if (!role.editable) throw new Error('Coloque o cargo do bot acima do cargo Membro na lista de cargos.');
-  if (!me.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
-  for (const channelId of new Set(Object.values(config.logChannelIds))) {
-    const channel = await getLogChannel(channelId);
-    const permissions = channel.permissionsFor(me);
-    for (const permission of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
-      if (!permissions?.has(PermissionFlagsBits[permission])) throw new Error(`Permissão ausente no canal ${channelId}: ${permission}.`);
+async function validarServidor() {
+  const servidor = await cliente.guilds.fetch(configuracao.idServidor);
+  const membroBot = await servidor.members.fetchMe();
+  const cargo = await servidor.roles.fetch(configuracao.idCargoMembro);
+  if (!cargo || cargo.id === servidor.id || cargo.managed) throw new Error('ID_CARGO_MEMBRO precisa ser um cargo comum, como Membro.');
+  if (!membroBot.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('O bot precisa de Gerenciar Cargos.');
+  if (!cargo.editable) throw new Error('Coloque o cargo do bot acima do cargo Membro na lista de cargos.');
+  if (!membroBot.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
+  for (const idCanal of new Set(Object.values(configuracao.idsCanaisLogs))) {
+    const canal = await obterCanalLogs(idCanal);
+    const permissoes = canal.permissionsFor(membroBot);
+    for (const permissao of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
+      if (!permissoes?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal ${idCanal}: ${permissao}.`);
     }
   }
 }
 
-const handlers = createHandlers({ config, sendLog, reportError });
-function listen(event, handler) {
-  client.on(event, (...args) => {
-    Promise.resolve().then(() => handler(...args)).catch(error => reportError(event, error));
+const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErro });
+function observarEvento(evento, manipulador) {
+  cliente.on(evento, (...argumentos) => {
+    Promise.resolve().then(() => manipulador(...argumentos)).catch(erro => registrarErro(evento, erro));
   });
 }
-listen(Events.GuildMemberAdd, handlers.memberAdd);
-listen(Events.GuildMemberUpdate, handlers.memberUpdate);
-listen(Events.GuildMemberRemove, handlers.memberRemove);
-listen(Events.VoiceStateUpdate, handlers.voiceUpdate);
-listen(Events.GuildAuditLogEntryCreate, handlers.auditEntry);
-client.on(Events.Error, error => reportError('Discord', error));
-client.on(Events.ShardError, error => reportError('Conexão', error));
-client.once(Events.ClientReady, async () => {
+observarEvento(Events.GuildMemberAdd, manipuladores.aoEntrarMembro);
+observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
+observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
+observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
+observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
+cliente.on(Events.Error, erro => registrarErro('Discord', erro));
+cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
+cliente.once(Events.ClientReady, async () => {
   try {
-    await validateServer();
-    console.log(`Bot conectado como ${client.user.tag}. Cargo automático e logs ativos.`);
-    await sendLog({ title: 'Bot online', color: 0x57f287, description: 'Cargo automático e logs de membros, voz e moderação ativos.' });
-  } catch (error) {
-    reportError('Falha na configuração do servidor', error);
-    await client.destroy();
+    await validarServidor();
+    console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático e logs ativos.`);
+    await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Cargo automático e logs de membros, voz e moderação ativos.' });
+  } catch (erro) {
+    registrarErro('Falha na configuração do servidor', erro);
+    await cliente.destroy();
     process.exitCode = 1;
   }
 });
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.once(signal, () => { client.destroy(); });
+for (const sinal of ['SIGINT', 'SIGTERM']) {
+  process.once(sinal, () => { cliente.destroy(); });
 }
 
 try {
-  await client.login(config.token);
-} catch (error) {
-  reportError('Não foi possível conectar. Confira o token e o Server Members Intent', error);
-  await client.destroy();
+  await cliente.login(configuracao.token);
+} catch (erro) {
+  registrarErro('Não foi possível conectar. Confira o token e o Server Members Intent', erro);
+  await cliente.destroy();
   process.exitCode = 1;
 }

@@ -1,29 +1,29 @@
-export function readConfig(env = process.env) {
-  const required = ['DISCORD_TOKEN', 'GUILD_ID', 'MEMBER_ROLE_ID'];
-  for (const key of required) {
-    if (!env[key]?.trim()) throw new Error(`Preencha ${key} no arquivo .env.`);
+export function lerConfiguracao(ambiente = process.env) {
+  const obrigatorias = ['TOKEN_DISCORD', 'ID_SERVIDOR', 'ID_CARGO_MEMBRO'];
+  for (const chave of obrigatorias) {
+    if (!ambiente[chave]?.trim()) throw new Error(`Preencha ${chave} no arquivo .env.`);
   }
-  for (const key of required.slice(1)) {
-    if (!/^\d{17,20}$/.test(env[key].trim())) {
-      throw new Error(`${key} deve ser um ID do Discord (somente números).`);
+  for (const chave of obrigatorias.slice(1)) {
+    if (!/^\d{17,20}$/.test(ambiente[chave].trim())) {
+      throw new Error(`${chave} deve ser um ID do Discord (somente números).`);
     }
   }
-  const logChannelIds = {};
-  for (const [category, key] of Object.entries({
-    entry: 'LOG_ENTRY_CHANNEL_ID',
-    exit: 'LOG_EXIT_CHANNEL_ID',
-    voice: 'LOG_VOICE_CHANNEL_ID',
-    moderation: 'LOG_MODERATION_CHANNEL_ID',
+  const idsCanaisLogs = {};
+  for (const [categoria, chave] of Object.entries({
+    entrada: 'ID_CANAL_ENTRADA',
+    saida: 'ID_CANAL_SAIDA',
+    voz: 'ID_CANAL_VOZ',
+    moderacao: 'ID_CANAL_MODERACAO',
   })) {
-    const value = env[key]?.trim() || env.LOG_CHANNEL_ID?.trim();
-    if (!value) throw new Error(`Preencha ${key} (ou LOG_CHANNEL_ID como padrão) no arquivo .env.`);
-    if (!/^\d{17,20}$/.test(value)) throw new Error(`${key} deve ser um ID do Discord (somente números).`);
-    logChannelIds[category] = value;
+    const valor = ambiente[chave]?.trim() || ambiente.ID_CANAL_LOGS?.trim();
+    if (!valor) throw new Error(`Preencha ${chave} (ou ID_CANAL_LOGS como padrão) no arquivo .env.`);
+    if (!/^\d{17,20}$/.test(valor)) throw new Error(`${chave} deve ser um ID do Discord (somente números).`);
+    idsCanaisLogs[categoria] = valor;
   }
   return {
-    token: env.DISCORD_TOKEN.trim(),
-    guildId: env.GUILD_ID.trim(),
-    memberRoleId: env.MEMBER_ROLE_ID.trim(),
-    logChannelIds,
+    token: ambiente.TOKEN_DISCORD.trim(),
+    idServidor: ambiente.ID_SERVIDOR.trim(),
+    idCargoMembro: ambiente.ID_CARGO_MEMBRO.trim(),
+    idsCanaisLogs,
   };
 }

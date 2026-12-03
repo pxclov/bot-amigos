@@ -30,13 +30,13 @@ Bot de Discord em Node.js com mensagens de log em português.
 8. Preencha o arquivo `.env`:
 
    ```dotenv
-   DISCORD_TOKEN=seu_token_do_bot
-   GUILD_ID=id_do_servidor
-   MEMBER_ROLE_ID=id_do_cargo_membro
-   LOG_ENTRY_CHANNEL_ID=id_do_canal_de_entrada
-   LOG_EXIT_CHANNEL_ID=id_do_canal_de_saida
-   LOG_VOICE_CHANNEL_ID=id_do_canal_de_mute
-   LOG_MODERATION_CHANNEL_ID=id_do_canal_de_ban
+   TOKEN_DISCORD=seu_token_do_bot
+   ID_SERVIDOR=id_do_servidor
+   ID_CARGO_MEMBRO=id_do_cargo_membro
+   ID_CANAL_ENTRADA=id_do_canal_de_entrada
+   ID_CANAL_SAIDA=id_do_canal_de_saida
+   ID_CANAL_VOZ=id_do_canal_de_mute
+   ID_CANAL_MODERACAO=id_do_canal_de_ban
    ```
 
 9. Inicie:
@@ -51,16 +51,18 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 
 | Variável | Eventos |
 | --- | --- |
-| `LOG_ENTRY_CHANNEL_ID` | Entrada no servidor e falha na atribuição de cargo |
-| `LOG_EXIT_CHANNEL_ID` | Saída do servidor |
-| `LOG_VOICE_CHANNEL_ID` | Entrada, saída e troca de call; mute/desmute de microfone e ouvidos |
-| `LOG_MODERATION_CHANNEL_ID` | Castigos, bans, desbans, expulsões e aviso de bot online |
+| `ID_CANAL_ENTRADA` | Entrada no servidor e falha na atribuição de cargo |
+| `ID_CANAL_SAIDA` | Saída do servidor |
+| `ID_CANAL_VOZ` | Entrada, saída e troca de call; mute/desmute de microfone e ouvidos |
+| `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
 
-Opcionalmente, `LOG_CHANNEL_ID` define um canal padrão para as categorias sem configuração específica. Configurações antigas com apenas essa variável continuam funcionando.
+Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica. Para usar um único canal, preencha apenas essa variável de canal.
+
+As variáveis de ambiente agora usam nomes em português. Ao atualizar uma instalação anterior, renomeie as chaves do `.env` conforme o `.env.example`, preservando os valores do token e dos IDs. Os nomes antigos em inglês não são mais utilizados.
 
 ## Comportamento e limites
 
-- O bot atende apenas ao servidor definido em `GUILD_ID`.
+- O bot atende apenas ao servidor definido em `ID_SERVIDOR`.
 - O cargo automático se aplica a novas entradas; não altera retroativamente os membros existentes. Se houver triagem de membros, aguarda a aceitação das regras antes de atribuir o cargo.
 - As ações de moderação são realizadas pelos moderadores no próprio Discord. Este bot registra as ações; não adiciona comandos de punição.
 - Uma expulsão/ban pode produzir dois registros: saída do servidor e ação de moderação. A saída sozinha não é classificada como voluntária.
