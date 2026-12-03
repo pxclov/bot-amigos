@@ -64,12 +64,19 @@ export function criarManipuladores({ configuracao, enviarLog, registrarErro, ago
       if (!pertenceAoServidor(estadoAtual.guild)) return;
       const campos = [campo('Membro', pessoa(estadoAtual.id, estadoAtual.member?.user))];
       if (estadoAnterior.channelId !== estadoAtual.channelId) {
-        const titulo = !estadoAnterior.channelId ? 'Entrou na call' : !estadoAtual.channelId ? 'Saiu da call' : 'Mudou de call';
-        await registrarLog('voz', titulo, AZUL, [
-          ...campos,
-          ...(estadoAnterior.channelId ? [campo('Canal anterior', canal(estadoAnterior.channelId))] : []),
-          ...(estadoAtual.channelId ? [campo('Canal atual', canal(estadoAtual.channelId))] : []),
-        ]);
+        // Cada destino é independente: uma falha na saída não impede o log de entrada.
+        if (estadoAnterior.channelId) {
+          await registrarLog('saidaCall', 'Saiu da call', AZUL, [
+            ...campos, campo('Canal anterior', canal(estadoAnterior.channelId)),
+            ...(estadoAtual.channelId ? [campo('Mudou para', canal(estadoAtual.channelId))] : []),
+          ]).catch(erro => registrarErro('Falha no log de saída de call', erro));
+        }
+        if (estadoAtual.channelId) {
+          await registrarLog('entradaCall', 'Entrou na call', AZUL, [
+            ...campos, campo('Canal atual', canal(estadoAtual.channelId)),
+            ...(estadoAnterior.channelId ? [campo('Veio de', canal(estadoAnterior.channelId))] : []),
+          ]).catch(erro => registrarErro('Falha no log de entrada de call', erro));
+        }
       }
       // Entrar/sair da call também inicializa/limpa os estados; isso não é uma ação de mute.
       if (!estadoAnterior.channelId || !estadoAtual.channelId) return;

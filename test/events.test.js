@@ -36,16 +36,20 @@ testar('configuração exige token e IDs numéricos válidos', () => {
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_SERVIDOR: 'servidor' }), /ID_SERVIDOR/);
 });
 
-testar('configuração resolve quatro canais distintos sem precisar do canal padrão', () => {
+testar('configuração resolve seis canais distintos sem precisar do canal padrão', () => {
   const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro,
     ID_CANAL_ENTRADA: '1577923136035356702', ID_CANAL_SAIDA: '1577923187981946961',
-    ID_CANAL_VOZ: '1577923278193041408', ID_CANAL_MODERACAO: '1577923321138384937' };
+    ID_CANAL_VOZ: '1577923278193041408', ID_CANAL_MODERACAO: '1577923321138384937',
+    ID_CANAL_ENTRADA_CALL: '1577931796249710642', ID_CANAL_SAIDA_CALL: '1577931726498299934' };
   verificar.deepEqual(lerConfiguracao(ambiente).idsCanaisLogs, {
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_SAIDA,
     voz: ambiente.ID_CANAL_VOZ, moderacao: ambiente.ID_CANAL_MODERACAO,
+    entradaCall: ambiente.ID_CANAL_ENTRADA_CALL, saidaCall: ambiente.ID_CANAL_SAIDA_CALL,
   });
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_VOZ: '' }), /ID_CANAL_VOZ/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_SAIDA: 'inválido' }), /ID_CANAL_SAIDA/);
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_ENTRADA_CALL: 'inválido' }), /ID_CANAL_ENTRADA_CALL/);
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_SAIDA_CALL: 'inválido' }), /ID_CANAL_SAIDA_CALL/);
 });
 
 testar('canal padrão mantém compatibilidade e canais específicos têm prioridade', () => {
@@ -54,7 +58,16 @@ testar('canal padrão mantém compatibilidade e canais específicos têm priorid
   verificar.deepEqual(lerConfiguracao(ambiente).idsCanaisLogs, {
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_LOGS,
     voz: ambiente.ID_CANAL_LOGS, moderacao: ambiente.ID_CANAL_LOGS,
+    entradaCall: ambiente.ID_CANAL_LOGS, saidaCall: ambiente.ID_CANAL_LOGS,
   });
+});
+
+testar('configuração antiga usa o canal de voz para entrada e saída de call', () => {
+  const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro,
+    ID_CANAL_LOGS: '523456789012345678', ID_CANAL_VOZ: '1577923278193041408' };
+  const canais = lerConfiguracao(ambiente).idsCanaisLogs;
+  verificar.equal(canais.entradaCall, ambiente.ID_CANAL_VOZ);
+  verificar.equal(canais.saidaCall, ambiente.ID_CANAL_VOZ);
 });
 
 testar('encaminha entrada, saída, calls, mute e punições para suas categorias', async () => {
@@ -71,7 +84,7 @@ testar('encaminha entrada, saída, calls, mute e punições para suas categorias
   await cenario.aoCriarRegistroAuditoria(criarRegistroAuditoria(AuditLogEvent.MemberUpdate, { id: 'timeout', changes: [
     { key: 'communication_disabled_until', new: new Date(AGORA + 60_000).toISOString() },
   ] }), servidor);
-  verificar.deepEqual(cenario.categorias, ['entrada', 'saida', 'voz', 'voz', 'voz', 'voz',
+  verificar.deepEqual(cenario.categorias, ['entrada', 'saida', 'entradaCall', 'saidaCall', 'entradaCall', 'saidaCall', 'voz',
     'moderacao', 'moderacao', 'moderacao', 'moderacao']);
 });
 
@@ -126,7 +139,23 @@ testar('entrada, troca e saída de call não geram falsos mutes', async () => {
   await cenario.aoAtualizarVoz(criarEstadoVoz({ channelId: null }), criarEstadoVoz({ selfMute: true }));
   await cenario.aoAtualizarVoz(criarEstadoVoz(), criarEstadoVoz({ channelId: 'call2' }));
   await cenario.aoAtualizarVoz(criarEstadoVoz({ selfMute: true }), criarEstadoVoz({ channelId: null }));
-  verificar.deepEqual(cenario.registros.map(registro => registro.title), ['Entrou na call', 'Mudou de call', 'Saiu da call']);
+  verificar.deepEqual(cenario.registros.map(registro => registro.title), ['Entrou na call', 'Saiu da call', 'Entrou na call', 'Saiu da call']);
+  verificar.deepEqual(cenario.categorias, ['entradaCall', 'saidaCall', 'entradaCall', 'saidaCall']);
+  verificar.equal(cenario.registros[1].fields[1].value, '<#call1>');
+  verificar.equal(cenario.registros[1].fields[2].value, '<#call2>');
+  verificar.equal(cenario.registros[2].fields[1].value, '<#call2>');
+  verificar.equal(cenario.registros[2].fields[2].value, '<#call1>');
+});
+
+testar('falha no log de saída não impede entrada e mute durante uma troca de call', async () => {
+  const categorias = [];
+  const cenario = prepararTeste(async (dados, categoria) => {
+    categorias.push(categoria);
+    if (categoria === 'saidaCall') throw new Error('Canal indisponível');
+  });
+  await cenario.aoAtualizarVoz(criarEstadoVoz(), criarEstadoVoz({ channelId: 'call2', selfMute: true }));
+  verificar.deepEqual(categorias, ['saidaCall', 'entradaCall', 'voz']);
+  verificar.equal(cenario.erros.length, 1);
 });
 
 testar('registra mute/desmute de microfone e ouvidos, próprio e de moderação', async () => {

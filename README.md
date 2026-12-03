@@ -19,7 +19,7 @@ Bot de Discord em Node.js com mensagens de log em português.
 2. Abra o [Discord Developer Portal](https://discord.com/developers/applications), crie uma aplicação e abra a seção **Bot**.
 3. Na seção Bot, habilite **Server Members Intent** e **Message Content Intent** em Privileged Gateway Intents e salve. O segundo é necessário para reconhecer `cl` e `tomalerda` nas mensagens. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Presence Intent não é necessário. Se aparecer `Used disallowed intents`, confira essas duas opções antes de reiniciar.
 4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Read Message History** e **Manage Messages**. Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
-5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada, saída, voz/mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. Você pode restringir a visualização aos administradores.
+5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada e saída de membros, entrada e saída de call, mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. Você pode restringir a visualização aos administradores.
 6. No Discord, habilite **Configurações de usuário > Avançado > Modo desenvolvedor**. Clique com o botão direito no servidor, no cargo e no canal para copiar seus IDs.
 7. No terminal, dentro desta pasta, execute:
 
@@ -37,6 +37,8 @@ Bot de Discord em Node.js com mensagens de log em português.
    ID_CANAL_ENTRADA=id_do_canal_de_entrada
    ID_CANAL_SAIDA=id_do_canal_de_saida
    ID_CANAL_VOZ=id_do_canal_de_mute
+   ID_CANAL_ENTRADA_CALL=id_do_canal_de_entrada_de_call
+   ID_CANAL_SAIDA_CALL=id_do_canal_de_saida_de_call
    ID_CANAL_MODERACAO=id_do_canal_de_ban
    ```
 
@@ -54,10 +56,14 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 | --- | --- |
 | `ID_CANAL_ENTRADA` | Entrada no servidor e falha na atribuição de cargo |
 | `ID_CANAL_SAIDA` | Saída do servidor |
-| `ID_CANAL_VOZ` | Entrada, saída e troca de call; mute/desmute de microfone e ouvidos |
+| `ID_CANAL_VOZ` | Mute/desmute de microfone e ouvidos |
+| `ID_CANAL_ENTRADA_CALL` | Entrada na call, incluindo chegada após trocar de canal |
+| `ID_CANAL_SAIDA_CALL` | Saída da call, incluindo saída para outro canal |
 | `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões, limpezas de mensagens e aviso de bot online |
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica. Para usar um único canal, preencha apenas essa variável de canal.
+
+Uma troca de call gera dois registros: saída do canal anterior e entrada no novo, com os canais de origem e destino. Se `ID_CANAL_ENTRADA_CALL` ou `ID_CANAL_SAIDA_CALL` estiver vazio, essa categoria usa `ID_CANAL_VOZ` e, na ausência dele, `ID_CANAL_LOGS`. Ao atualizar uma hospedagem, adicione as duas novas variáveis ao ambiente dela e reinicie o bot; o `.env` local não é enviado ao GitHub.
 
 As variáveis de ambiente agora usam nomes em português. Ao atualizar uma instalação anterior, renomeie as chaves do `.env` conforme o `.env.example`, preservando os valores do token e dos IDs. Os nomes antigos em inglês não são mais utilizados.
 
