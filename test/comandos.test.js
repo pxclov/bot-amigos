@@ -2,11 +2,12 @@ import testar from 'node:test';
 import verificar from 'node:assert/strict';
 import { Collection, PermissionFlagsBits } from 'discord.js';
 import { criarManipuladorComandos } from '../src/comandos.js';
+import { criarControleBloqueios } from '../src/bloqueios.js';
 
 const AGORA = Date.now();
 const configuracao = { idServidor: 'servidor' };
 
-function prepararCenario({ quantidade = 0, permitir = true } = {}) {
+function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', agora = () => AGORA, bloqueios } = {}) {
   const historico = new Map();
   const apagadas = [];
   const lotes = [];
@@ -32,25 +33,25 @@ function prepararCenario({ quantidade = 0, permitir = true } = {}) {
     } },
     bulkDelete: async mensagens => {
       verificar.ok(mensagens.length >= 2 && mensagens.length <= 100);
-      verificar.ok(mensagens.every(mensagem => mensagem.author.id === 'autor'));
+      verificar.ok(mensagens.every(mensagem => mensagem.author.id === idAutor));
       verificar.ok(mensagens.every(mensagem => mensagem.createdTimestamp > AGORA - 14 * 86400000));
       lotes.push(mensagens.map(mensagem => mensagem.id));
       for (const mensagem of mensagens) { historico.delete(mensagem.id); apagadas.push(mensagem.id); }
       return new Collection(mensagens.map(mensagem => [mensagem.id, mensagem]));
     },
   };
-  function adicionarMensagem(id, idAutor = 'autor', dias = 0) {
-    const mensagem = { id: String(id), author: { id: idAutor }, createdTimestamp: AGORA - dias * 86400000,
+  function adicionarMensagem(id, autorMensagem = idAutor, dias = 0) {
+    const mensagem = { id: String(id), author: { id: autorMensagem }, createdTimestamp: AGORA - dias * 86400000,
       delete: async () => { historico.delete(String(id)); apagadas.push(String(id)); } };
     historico.set(mensagem.id, mensagem);
     return mensagem;
   }
-  for (let indice = 1; indice <= quantidade; indice++) adicionarMensagem(indice, indice % 2 ? 'autor' : 'outro');
+  for (let indice = 1; indice <= quantidade; indice++) adicionarMensagem(indice, indice % 2 ? idAutor : 'outro');
   const comando = {
-    id: '1000', guildId: 'servidor', content: 'cl', author: { id: 'autor', bot: false }, channel: canal,
+    id: '1000', guildId: 'servidor', content: 'cl', author: { id: idAutor, bot: false }, channel: canal,
     guild: { members: { me: {} } }, delete: async () => apagadas.push('1000'),
   };
-  const executar = criarManipuladorComandos({ configuracao,
+  const executar = criarManipuladorComandos({ configuracao, agora, bloqueios,
     enviarLog: async (dados, categoria) => registros.push({ dados, categoria }),
     registrarErro: (...argumentos) => erros.push(argumentos),
   });
@@ -174,4 +175,109 @@ testar('preserva avisos do sistema e a mensagem de abertura de uma thread', asyn
   await cenario.executar(cenario.comando);
   verificar.deepEqual(cenario.apagadas, ['3', '1000']);
   verificar.equal(cenario.historico.size, 2);
+});
+
+testar('eliefi só pode ser usado pelos dois IDs autorizados e limpa as próprias mensagens', async () => {
+  for (const idAutor of ['1390601734132596837', '530971580780511244']) {
+    const cenario = prepararCenario({ idAutor, quantidade: 4 });
+    await cenario.executar({ ...cenario.comando, content: ' ELIEFI ' });
+    verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
+    verificar.equal(cenario.registros[0].dados.fields[3].value, 'eliefi');
+    verificar.equal(cenario.registros[0].dados.fields[4].name, 'Bloqueio de limpeza');
+    verificar.equal(cenario.registros[0].categoria, 'limpeza');
+  }
+  const cenario = prepararCenario({ quantidade: 4 });
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  verificar.equal(cenario.consultas.length, 0);
+  verificar.equal(cenario.apagadas.length, 0);
+  verificar.match(cenario.avisos[0].content, /não tem autorização/);
+  await cenario.executar(cenario.comando);
+  verificar.equal(cenario.apagadas.length, 3);
+});
+
+testar('eliefi bloqueia cl e tomalerda dos demais por exatamente 10 minutos', async () => {
+  let instante = AGORA;
+  const cenario = prepararCenario({ idAutor: '1390601734132596837', agora: () => instante });
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  const outro = { ...cenario.comando, author: { id: 'outro', bot: false } };
+  for (const content of ['cl', 'tomalerda']) {
+    instante = AGORA + 599999;
+    await cenario.executar({ ...outro, content });
+  }
+  verificar.equal(cenario.apagadas.length, 1);
+  verificar.equal(cenario.consultas.length, 1);
+  verificar.equal(cenario.avisos.length, 2);
+  verificar.match(cenario.avisos[0].content, /bloqueada/);
+  instante = AGORA + 600000;
+  await cenario.executar(outro);
+  verificar.equal(cenario.apagadas.length, 2);
+});
+
+testar('os dois autorizados continuam usando cl e tomalerda durante o bloqueio', async () => {
+  const cenario = prepararCenario({ idAutor: '1390601734132596837' });
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  for (const id of ['1390601734132596837', '530971580780511244']) {
+    for (const content of ['cl', 'tomalerda']) await cenario.executar({ ...cenario.comando, content, author: { id } });
+  }
+  verificar.equal(cenario.apagadas.length, 5);
+  verificar.equal(cenario.avisos.length, 0);
+});
+
+testar('novo eliefi autorizado renova os 10 minutos', async () => {
+  let instante = AGORA;
+  const bloqueios = criarControleBloqueios({ agora: () => instante });
+  const cenario = prepararCenario({ idAutor: '1390601734132596837', agora: () => instante, bloqueios });
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  instante += 300000;
+  await cenario.executar({ ...cenario.comando, content: 'eliefi', author: { id: '530971580780511244' } });
+  verificar.equal(bloqueios.obter('servidor', 'canal'), AGORA + 900000);
+});
+
+testar('bloqueio é por canal e não é herdado pelo canal recriado após nuke', async () => {
+  const bloqueios = criarControleBloqueios({ agora: () => AGORA });
+  const cenario = prepararCenario({ idAutor: '1390601734132596837', bloqueios });
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  const outro = { ...cenario.comando, author: { id: 'outro' } };
+  await cenario.executar({ ...outro, channel: { ...cenario.canal, id: 'outro-canal' } });
+  verificar.equal(cenario.apagadas.length, 2);
+  bloqueios.remover('servidor', 'canal');
+  await cenario.executar({ ...outro, channel: { ...cenario.canal, id: 'canal-recriado' } });
+  verificar.equal(cenario.apagadas.length, 3);
+  verificar.equal(bloqueios.obter('servidor', 'canal'), null);
+});
+
+testar('sem permissões do bot, eliefi não ativa bloqueio', async () => {
+  const bloqueios = criarControleBloqueios({ agora: () => AGORA });
+  const cenario = prepararCenario({ idAutor: '1390601734132596837', permitir: false, bloqueios });
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  verificar.equal(bloqueios.obter('servidor', 'canal'), null);
+});
+
+testar('bloqueio continua ativo se a limpeza do eliefi falhar depois de iniciada', async () => {
+  const bloqueios = criarControleBloqueios({ agora: () => AGORA });
+  const cenario = prepararCenario({ idAutor: '1390601734132596837', bloqueios });
+  cenario.canal.messages.fetch = async () => { throw new Error('Falha de rede'); };
+  await cenario.executar({ ...cenario.comando, content: 'eliefi' });
+  verificar.equal(bloqueios.obter('servidor', 'canal'), AGORA + 600000);
+  verificar.match(cenario.avisos[0].content, /continua ativo/);
+});
+
+testar('eliefi interrompe novas exclusões de uma limpeza que já estava consultando o histórico', async () => {
+  const cenario = prepararCenario({ quantidade: 4 });
+  let liberar;
+  const espera = new Promise(resolver => { liberar = resolver; });
+  const consultar = cenario.canal.messages.fetch;
+  let primeiraConsulta = true;
+  cenario.canal.messages.fetch = async opcoes => {
+    if (primeiraConsulta) { primeiraConsulta = false; await espera; }
+    return consultar(opcoes);
+  };
+  const limpezaComum = cenario.executar(cenario.comando);
+  await cenario.executar({ ...cenario.comando, id: '1001', content: 'eliefi',
+    author: { id: '1390601734132596837' }, delete: async () => cenario.apagadas.push('1001') });
+  liberar();
+  await limpezaComum;
+  verificar.deepEqual(cenario.apagadas, ['1001']);
+  verificar.equal(cenario.historico.size, 4);
+  verificar.match(cenario.avisos[0].content, /bloqueada/);
 });

@@ -2,10 +2,14 @@ import { ChannelType, Client, EmbedBuilder, Events, GatewayIntentBits, Partials,
 import { lerConfiguracao } from './config.js';
 import { criarManipuladores } from './events.js';
 import { criarManipuladorComandos } from './comandos.js';
+import { criarControleBloqueios } from './bloqueios.js';
+import { resolve } from 'node:path';
 
 let configuracao;
+let bloqueios;
 try {
   configuracao = lerConfiguracao();
+  bloqueios = criarControleBloqueios({ caminho: resolve('dados/bloqueios-limpeza.json') });
 } catch (erro) {
   console.error(erro.message);
   process.exit(1);
@@ -68,7 +72,12 @@ observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
 observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
-observarEvento(Events.MessageCreate, criarManipuladorComandos({ configuracao, enviarLog, registrarErro }));
+observarEvento(Events.MessageCreate, criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios }));
+function aoExcluirCanal(canal) {
+  if (canal.guildId === configuracao.idServidor) bloqueios.remover(canal.guildId, canal.id);
+}
+observarEvento(Events.ChannelDelete, aoExcluirCanal);
+observarEvento(Events.ThreadDelete, aoExcluirCanal);
 cliente.on(Events.Error, erro => registrarErro('Discord', erro));
 cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
 cliente.once(Events.ClientReady, async () => {

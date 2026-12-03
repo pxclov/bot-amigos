@@ -12,6 +12,7 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Registra bans, remoções de bans e expulsões, com responsável e motivo quando disponíveis.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
+- `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
 
 ## Configuração
 
@@ -61,7 +62,7 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 | `ID_CANAL_ENTRADA_CALL` | Entrada na call, incluindo chegada após trocar de canal |
 | `ID_CANAL_SAIDA_CALL` | Saída da call, incluindo saída para outro canal |
 | `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
-| `ID_CANAL_LIMPEZA` | Conclusão dos comandos cl e tomalerda, com membro, canal, quantidade apagada e comando usado |
+| `ID_CANAL_LIMPEZA` | Conclusão de cl, tomalerda e eliefi, com membro, canal, quantidade apagada, comando e prazo de bloqueio quando aplicável |
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
 
@@ -75,13 +76,23 @@ As variáveis de ambiente agora usam nomes em português. Ao atualizar uma insta
 
 ## Limpar as próprias mensagens
 
-Envie **apenas** `cl` ou `tomalerda` em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens; as mensagens de outras pessoas são preservadas.
+Envie **apenas** `cl` ou `tomalerda` em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens, exceto durante um bloqueio do `eliefi`; as mensagens de outras pessoas são preservadas.
 
 O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e remove as mensagens do autor anteriores ao comando, além do próprio comando. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
 
 Avisos gerados pelo Discord e a mensagem de abertura de uma thread são preservados. Em tópicos, envie o comando como uma resposta, não como a publicação inicial.
 
 O bot precisa de **Ver Canal**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens** no chat usado. Para avisar sobre erros, precisa também de **Enviar Mensagens** (ou **Enviar Mensagens em Threads**, quando aplicável). A conclusão é registrada em `ID_CANAL_LIMPEZA`. Uma segunda solicitação do mesmo autor no mesmo canal é ignorada enquanto a primeira estiver em andamento. Se a limpeza falhar, o bot avisa que ela pode ter sido parcial; é possível tentar novamente. Limpezas não são retomadas automaticamente após reiniciar o processo.
+
+## Eliefi e bloqueio temporário
+
+Somente os usuários `1390601734132596837` e `530971580780511244` podem enviar `eliefi`, sem barra. O comando limpa as mensagens do próprio autor e ativa um bloqueio de **10 minutos no chat onde foi usado**. Durante esse prazo, os demais usuários não podem usar `cl` nem `tomalerda` nesse chat; recebem um aviso com o tempo restante. Os dois usuários autorizados continuam podendo usar os três comandos.
+
+O prazo começa após validar as permissões do bot, antes de iniciar a limpeza. Cada novo `eliefi` autorizado que iniciar uma limpeza renova os 10 minutos. Se a limpeza falhar depois da ativação, o bloqueio permanece até expirar. Limpezas de outros usuários que já estavam em andamento são interrompidas antes de novas exclusões; requisições já enviadas ao Discord podem concluir.
+
+O bloqueio termina ao completar os 10 minutos ou quando o canal é excluído. Um nuke que apaga e recria o chat produz um novo ID, que não herda o bloqueio. Apagar apenas as mensagens, sem excluir o canal, não é tratado como nuke. Não há um comando de nuke implementado neste bot.
+
+Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recarregados ao reiniciar. Mantenha a pasta `dados` em armazenamento persistente na hospedagem e execute uma única instância do bot. Se a hospedagem apagar essa pasta em um novo deploy, os bloqueios salvos também serão perdidos. Um arquivo inválido impede a inicialização e gera um erro no terminal, em vez de liberar silenciosamente os usuários.
 
 ## Comportamento e limites
 

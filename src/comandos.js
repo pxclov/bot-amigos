@@ -1,6 +1,8 @@
 import { PermissionFlagsBits } from 'discord.js';
+import { criarControleBloqueios } from './bloqueios.js';
 
-const COMANDOS_LIMPEZA = new Set(['cl', 'tomalerda']);
+const COMANDOS_LIMPEZA = new Set(['cl', 'tomalerda', 'eliefi']);
+const USUARIOS_ELIEFI = new Set(['1390601734132596837', '530971580780511244']);
 const QUATORZE_DIAS = 14 * 24 * 60 * 60 * 1000;
 
 async function apagarMensagem(mensagem) {
@@ -14,11 +16,13 @@ async function apagarMensagem(mensagem) {
   }
 }
 
-export async function limparMensagensDoAutor(canal, idAutor, antesDe, agora = Date.now) {
+export async function limparMensagensDoAutor(canal, idAutor, antesDe, agora = Date.now, verificarAcesso = () => {}) {
   let totalApagadas = 0;
   let cursor = antesDe;
   while (true) {
+    verificarAcesso();
     const pagina = await canal.messages.fetch({ limit: 100, before: cursor, cache: false });
+    verificarAcesso();
     if (!pagina.size) break;
     const mensagens = [...pagina.values()];
     const proximoCursor = mensagens.reduce((menor, mensagem) =>
@@ -33,6 +37,7 @@ export async function limparMensagensDoAutor(canal, idAutor, antesDe, agora = Da
     const recentes = proprias.filter(mensagem => mensagem.createdTimestamp > limiteRecente);
     let idsApagadosEmLote = new Set();
     if (recentes.length >= 2 && typeof canal.bulkDelete === 'function') {
+      verificarAcesso();
       try {
         const apagadas = await canal.bulkDelete(recentes, true);
         idsApagadosEmLote = new Set(apagadas.keys());
@@ -43,6 +48,7 @@ export async function limparMensagensDoAutor(canal, idAutor, antesDe, agora = Da
       }
     }
     for (const mensagem of proprias) {
+      verificarAcesso();
       if (!idsApagadosEmLote.has(mensagem.id)) totalApagadas += await apagarMensagem(mensagem);
     }
     cursor = proximoCursor;
@@ -50,7 +56,8 @@ export async function limparMensagensDoAutor(canal, idAutor, antesDe, agora = Da
   return totalApagadas;
 }
 
-export function criarManipuladorComandos({ configuracao, enviarLog, registrarErro }) {
+export function criarManipuladorComandos({ configuracao, enviarLog, registrarErro,
+  agora = Date.now, bloqueios = criarControleBloqueios({ agora }) }) {
   const limpezasEmAndamento = new Set();
 
   async function avisar(canal, conteudo) {
@@ -63,18 +70,32 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
 
   return async function aoReceberMensagem(mensagem) {
     if (mensagem.guildId !== configuracao.idServidor || mensagem.author.bot || mensagem.webhookId) return;
-    if (!COMANDOS_LIMPEZA.has(mensagem.content.trim().toLowerCase())) return;
+    const comando = mensagem.content.trim().toLowerCase();
+    if (!COMANDOS_LIMPEZA.has(comando)) return;
 
     const canal = mensagem.channel;
+    const autorizado = USUARIOS_ELIEFI.has(mensagem.author.id);
+    if (comando === 'eliefi' && !autorizado) {
+      await avisar(canal, 'Você não tem autorização para usar eliefi.');
+      return;
+    }
     if (canal.isThread?.() && mensagem.id === canal.id) {
-      await avisar(canal, 'Envie cl ou tomalerda como uma resposta neste tópico para limpar suas mensagens.');
+      await avisar(canal, 'Envie o comando de limpeza como uma resposta neste tópico.');
       return;
     }
     const chave = `${canal.id}:${mensagem.author.id}`;
     if (limpezasEmAndamento.has(chave)) return;
     limpezasEmAndamento.add(chave);
     let totalApagadas;
+    let fimBloqueio;
+    function verificarAcesso() {
+      const fim = bloqueios.obter(mensagem.guildId, canal.id);
+      if (fim && !autorizado) {
+        throw Object.assign(new Error('Limpeza temporariamente bloqueada'), { code: 'LIMPEZA_BLOQUEADA', fim });
+      }
+    }
     try {
+      verificarAcesso();
       const membroBot = mensagem.guild.members.me ?? await mensagem.guild.members.fetchMe();
       const permissoes = canal.permissionsFor(membroBot);
       if (!permissoes?.has([PermissionFlagsBits.ViewChannel,
@@ -83,12 +104,20 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
         return;
       }
 
+      verificarAcesso();
+      if (comando === 'eliefi') fimBloqueio = bloqueios.ativar(mensagem.guildId, canal.id);
       // O comando define o limite: mensagens enviadas depois dele ficam para a próxima limpeza.
-      totalApagadas = await limparMensagensDoAutor(canal, mensagem.author.id, mensagem.id);
+      totalApagadas = await limparMensagensDoAutor(canal, mensagem.author.id, mensagem.id, agora, verificarAcesso);
+      verificarAcesso();
       totalApagadas += await apagarMensagem(mensagem);
     } catch (erro) {
+      if (erro.code === 'LIMPEZA_BLOQUEADA') {
+        await avisar(canal, `A limpeza está bloqueada neste canal para os demais usuários até <t:${Math.ceil(erro.fim / 1000)}:R>, ou até o canal ser apagado e recriado. Novas exclusões foram interrompidas.`);
+        return;
+      }
       registrarErro(`Falha na limpeza do canal ${canal.id}`, erro);
-      await avisar(canal, 'A limpeza foi interrompida e pode ter apagado parte das mensagens. Confira as permissões do bot e tente o comando novamente.');
+      await avisar(canal, 'A limpeza foi interrompida e pode ter apagado parte das mensagens. Confira as permissões do bot e tente o comando novamente.'
+        + (fimBloqueio ? ' O bloqueio de 10 minutos do eliefi continua ativo.' : ''));
       return;
     } finally {
       limpezasEmAndamento.delete(chave);
@@ -102,7 +131,9 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
           { name: 'Membro', value: `<@${mensagem.author.id}>\nID: ${mensagem.author.id}` },
           { name: 'Canal', value: `<#${canal.id}>` },
           { name: 'Mensagens apagadas', value: String(totalApagadas) },
-          { name: 'Comando', value: mensagem.content.trim().toLowerCase() },
+          { name: 'Comando', value: comando },
+          ...(fimBloqueio ? [{ name: 'Bloqueio de limpeza',
+            value: `cl e tomalerda bloqueados para os demais usuários até <t:${Math.ceil(fimBloqueio / 1000)}:F> ou até o canal ser apagado e recriado.` }] : []),
         ],
       }, 'limpeza');
     } catch (erro) {
