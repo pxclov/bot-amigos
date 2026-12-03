@@ -40,6 +40,7 @@ Bot de Discord em Node.js com mensagens de log em português.
    ID_CANAL_ENTRADA_CALL=id_do_canal_de_entrada_de_call
    ID_CANAL_SAIDA_CALL=id_do_canal_de_saida_de_call
    ID_CANAL_MODERACAO=id_do_canal_de_ban
+   ID_CANAL_LIMPEZA=id_do_canal_de_avisos_de_limpeza
    ```
 
 9. Inicie:
@@ -59,9 +60,12 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 | `ID_CANAL_VOZ` | Mute/desmute de microfone e ouvidos |
 | `ID_CANAL_ENTRADA_CALL` | Entrada na call, incluindo chegada após trocar de canal |
 | `ID_CANAL_SAIDA_CALL` | Saída da call, incluindo saída para outro canal |
-| `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões, limpezas de mensagens e aviso de bot online |
+| `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
+| `ID_CANAL_LIMPEZA` | Conclusão dos comandos cl e tomalerda, com membro, canal, quantidade apagada e comando usado |
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica. Para usar um único canal, preencha apenas essa variável de canal.
+
+Se `ID_CANAL_LIMPEZA` estiver vazio, os avisos de limpeza usam `ID_CANAL_MODERACAO` e, na ausência dele, `ID_CANAL_LOGS`. Configure essa variável também no ambiente da hospedagem; o `.env` local não é enviado ao GitHub.
 
 Uma troca de call gera dois registros: saída do canal anterior e entrada no novo, com os canais de origem e destino. Se `ID_CANAL_ENTRADA_CALL` ou `ID_CANAL_SAIDA_CALL` estiver vazio, essa categoria usa `ID_CANAL_VOZ` e, na ausência dele, `ID_CANAL_LOGS`. Ao atualizar uma hospedagem, adicione as duas novas variáveis ao ambiente dela e reinicie o bot; o `.env` local não é enviado ao GitHub.
 
@@ -75,7 +79,7 @@ O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e
 
 Avisos gerados pelo Discord e a mensagem de abertura de uma thread são preservados. Em tópicos, envie o comando como uma resposta, não como a publicação inicial.
 
-O bot precisa de **Ver Canal**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens** no chat usado. Para avisar sobre erros, precisa também de **Enviar Mensagens** (ou **Enviar Mensagens em Threads**, quando aplicável). A conclusão é registrada no canal de moderação. Uma segunda solicitação do mesmo autor no mesmo canal é ignorada enquanto a primeira estiver em andamento. Se a limpeza falhar, o bot avisa que ela pode ter sido parcial; é possível tentar novamente. Limpezas não são retomadas automaticamente após reiniciar o processo.
+O bot precisa de **Ver Canal**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens** no chat usado. Para avisar sobre erros, precisa também de **Enviar Mensagens** (ou **Enviar Mensagens em Threads**, quando aplicável). A conclusão é registrada em `ID_CANAL_LIMPEZA`. Uma segunda solicitação do mesmo autor no mesmo canal é ignorada enquanto a primeira estiver em andamento. Se a limpeza falhar, o bot avisa que ela pode ter sido parcial; é possível tentar novamente. Limpezas não são retomadas automaticamente após reiniciar o processo.
 
 ## Comportamento e limites
 

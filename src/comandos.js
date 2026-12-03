@@ -102,8 +102,9 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
           { name: 'Membro', value: `<@${mensagem.author.id}>\nID: ${mensagem.author.id}` },
           { name: 'Canal', value: `<#${canal.id}>` },
           { name: 'Mensagens apagadas', value: String(totalApagadas) },
+          { name: 'Comando', value: mensagem.content.trim().toLowerCase() },
         ],
-      }, 'moderacao');
+      }, 'limpeza');
     } catch (erro) {
       registrarErro('Mensagens apagadas, mas não foi possível registrar a limpeza', erro);
     }

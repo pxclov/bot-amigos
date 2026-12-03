@@ -36,20 +36,24 @@ testar('configuração exige token e IDs numéricos válidos', () => {
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_SERVIDOR: 'servidor' }), /ID_SERVIDOR/);
 });
 
-testar('configuração resolve seis canais distintos sem precisar do canal padrão', () => {
+testar('configuração resolve sete canais distintos sem precisar do canal padrão', () => {
   const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro,
     ID_CANAL_ENTRADA: '1577923136035356702', ID_CANAL_SAIDA: '1577923187981946961',
     ID_CANAL_VOZ: '1577923278193041408', ID_CANAL_MODERACAO: '1577923321138384937',
-    ID_CANAL_ENTRADA_CALL: '1577931796249710642', ID_CANAL_SAIDA_CALL: '1577931726498299934' };
+    ID_CANAL_ENTRADA_CALL: '1577931796249710642', ID_CANAL_SAIDA_CALL: '1577931726498299934',
+    ID_CANAL_LIMPEZA: '1577933695937945772' };
   verificar.deepEqual(lerConfiguracao(ambiente).idsCanaisLogs, {
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_SAIDA,
     voz: ambiente.ID_CANAL_VOZ, moderacao: ambiente.ID_CANAL_MODERACAO,
     entradaCall: ambiente.ID_CANAL_ENTRADA_CALL, saidaCall: ambiente.ID_CANAL_SAIDA_CALL,
+    limpeza: ambiente.ID_CANAL_LIMPEZA,
   });
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_VOZ: '' }), /ID_CANAL_VOZ/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_SAIDA: 'inválido' }), /ID_CANAL_SAIDA/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_ENTRADA_CALL: 'inválido' }), /ID_CANAL_ENTRADA_CALL/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_SAIDA_CALL: 'inválido' }), /ID_CANAL_SAIDA_CALL/);
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: 'inválido' }), /ID_CANAL_LIMPEZA/);
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: '' }).idsCanaisLogs.limpeza, ambiente.ID_CANAL_MODERACAO);
 });
 
 testar('canal padrão mantém compatibilidade e canais específicos têm prioridade', () => {
@@ -59,6 +63,7 @@ testar('canal padrão mantém compatibilidade e canais específicos têm priorid
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_LOGS,
     voz: ambiente.ID_CANAL_LOGS, moderacao: ambiente.ID_CANAL_LOGS,
     entradaCall: ambiente.ID_CANAL_LOGS, saidaCall: ambiente.ID_CANAL_LOGS,
+    limpeza: ambiente.ID_CANAL_LOGS,
   });
 });
 

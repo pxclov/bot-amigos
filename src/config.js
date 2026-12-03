@@ -16,10 +16,12 @@ export function lerConfiguracao(ambiente = process.env) {
     entradaCall: 'ID_CANAL_ENTRADA_CALL',
     saidaCall: 'ID_CANAL_SAIDA_CALL',
     moderacao: 'ID_CANAL_MODERACAO',
+    limpeza: 'ID_CANAL_LIMPEZA',
   })) {
-    const canalVozPadrao = categoria === 'entradaCall' || categoria === 'saidaCall'
-      ? ambiente.ID_CANAL_VOZ?.trim() : undefined;
-    const valor = ambiente[chave]?.trim() || canalVozPadrao || ambiente.ID_CANAL_LOGS?.trim();
+    const canalCategoriaPadrao = categoria === 'entradaCall' || categoria === 'saidaCall'
+      ? ambiente.ID_CANAL_VOZ?.trim()
+      : categoria === 'limpeza' ? ambiente.ID_CANAL_MODERACAO?.trim() : undefined;
+    const valor = ambiente[chave]?.trim() || canalCategoriaPadrao || ambiente.ID_CANAL_LOGS?.trim();
     if (!valor) throw new Error(`Preencha ${chave} (ou ID_CANAL_LOGS como padrão) no arquivo .env.`);
     if (!/^\d{17,20}$/.test(valor)) throw new Error(`${chave} deve ser um ID do Discord (somente números).`);
     idsCanaisLogs[categoria] = valor;
