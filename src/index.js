@@ -75,6 +75,7 @@ cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
     console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático e logs ativos.`);
+    console.log(`Canal de logs de limpeza: ${configuracao.idsCanaisLogs.limpeza}`);
     await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Cargo automático e logs de membros, voz e moderação ativos.' });
   } catch (erro) {
     registrarErro('Falha na configuração do servidor', erro);

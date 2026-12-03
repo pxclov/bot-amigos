@@ -31,7 +31,8 @@ function criarRegistroAuditoria(acao, extra = {}) {
 
 testar('configuração exige token e IDs numéricos válidos', () => {
   verificar.throws(() => lerConfiguracao({}), /TOKEN_DISCORD/);
-  const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro, ID_CANAL_LOGS: '523456789012345678' };
+  const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro,
+    ID_CANAL_LOGS: '523456789012345678', ID_CANAL_LIMPEZA: '1577933695937945772' };
   verificar.equal(lerConfiguracao(ambiente).idServidor, servidor.id);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_SERVIDOR: 'servidor' }), /ID_SERVIDOR/);
 });
@@ -53,26 +54,41 @@ testar('configuração resolve sete canais distintos sem precisar do canal padr�
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_ENTRADA_CALL: 'inválido' }), /ID_CANAL_ENTRADA_CALL/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_SAIDA_CALL: 'inválido' }), /ID_CANAL_SAIDA_CALL/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: 'inválido' }), /ID_CANAL_LIMPEZA/);
-  verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: '' }).idsCanaisLogs.limpeza, ambiente.ID_CANAL_MODERACAO);
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: '' }), /Preencha ID_CANAL_LIMPEZA/);
 });
 
 testar('canal padrão mantém compatibilidade e canais específicos têm prioridade', () => {
   const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro,
-    ID_CANAL_LOGS: '523456789012345678', ID_CANAL_ENTRADA: '1577923136035356702' };
+    ID_CANAL_LOGS: '523456789012345678', ID_CANAL_ENTRADA: '1577923136035356702', ID_CANAL_LIMPEZA: '1577933695937945772' };
   verificar.deepEqual(lerConfiguracao(ambiente).idsCanaisLogs, {
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_LOGS,
     voz: ambiente.ID_CANAL_LOGS, moderacao: ambiente.ID_CANAL_LOGS,
     entradaCall: ambiente.ID_CANAL_LOGS, saidaCall: ambiente.ID_CANAL_LOGS,
-    limpeza: ambiente.ID_CANAL_LOGS,
+    limpeza: ambiente.ID_CANAL_LIMPEZA,
   });
 });
 
 testar('configuração antiga usa o canal de voz para entrada e saída de call', () => {
   const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: servidor.id, ID_CARGO_MEMBRO: configuracao.idCargoMembro,
-    ID_CANAL_LOGS: '523456789012345678', ID_CANAL_VOZ: '1577923278193041408' };
+    ID_CANAL_LOGS: '523456789012345678', ID_CANAL_VOZ: '1577923278193041408', ID_CANAL_LIMPEZA: '1577933695937945772' };
   const canais = lerConfiguracao(ambiente).idsCanaisLogs;
   verificar.equal(canais.entradaCall, ambiente.ID_CANAL_VOZ);
   verificar.equal(canais.saidaCall, ambiente.ID_CANAL_VOZ);
+});
+
+testar('sem variável na hospedagem, limpeza usa o canal definido para o servidor e nunca o de ban', () => {
+  const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: '1555405459920392223',
+    ID_CARGO_MEMBRO: configuracao.idCargoMembro, ID_CANAL_LOGS: '523456789012345678',
+    ID_CANAL_MODERACAO: '1577923321138384937' };
+  for (const valor of [undefined, '', '   ']) {
+    const canais = lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: valor }).idsCanaisLogs;
+    verificar.equal(canais.limpeza, '1577933695937945772');
+    verificar.notEqual(canais.limpeza, canais.moderacao);
+    verificar.notEqual(canais.limpeza, ambiente.ID_CANAL_LOGS);
+  }
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: '623456789012345678' }).idsCanaisLogs.limpeza,
+    '623456789012345678');
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_SERVIDOR: servidor.id }), /Preencha ID_CANAL_LIMPEZA/);
 });
 
 testar('encaminha entrada, saída, calls, mute e punições para suas categorias', async () => {

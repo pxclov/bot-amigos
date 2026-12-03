@@ -63,9 +63,11 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 | `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
 | `ID_CANAL_LIMPEZA` | Conclusão dos comandos cl e tomalerda, com membro, canal, quantidade apagada e comando usado |
 
-Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica. Para usar um único canal, preencha apenas essa variável de canal.
+Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
 
-Se `ID_CANAL_LIMPEZA` estiver vazio, os avisos de limpeza usam `ID_CANAL_MODERACAO` e, na ausência dele, `ID_CANAL_LOGS`. Configure essa variável também no ambiente da hospedagem; o `.env` local não é enviado ao GitHub.
+No servidor `1555405459920392223`, os avisos de limpeza usam por padrão o canal `1577933695937945772`, mesmo quando `ID_CANAL_LIMPEZA` não está preenchido na hospedagem. Essa variável permite substituir o destino explicitamente. Em outros servidores, ela é obrigatória. Os avisos de limpeza não usam o canal de moderação ou o canal geral como alternativa.
+
+Ao iniciar, o terminal mostra `Canal de logs de limpeza: ...` com o destino efetivo. Se mostrar um ID diferente de `1577933695937945772` neste servidor, corrija `ID_CANAL_LIMPEZA` no painel da hospedagem e reinicie. Variáveis definidas pelo painel têm prioridade sobre o `.env`.
 
 Uma troca de call gera dois registros: saída do canal anterior e entrada no novo, com os canais de origem e destino. Se `ID_CANAL_ENTRADA_CALL` ou `ID_CANAL_SAIDA_CALL` estiver vazio, essa categoria usa `ID_CANAL_VOZ` e, na ausência dele, `ID_CANAL_LOGS`. Ao atualizar uma hospedagem, adicione as duas novas variáveis ao ambiente dela e reinicie o bot; o `.env` local não é enviado ao GitHub.
 

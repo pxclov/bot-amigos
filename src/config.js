@@ -1,3 +1,8 @@
+// IDs públicos do servidor configurado; o token continua somente no ambiente.
+const CANAIS_LIMPEZA_POR_SERVIDOR = {
+  '1555405459920392223': '1577933695937945772',
+};
+
 export function lerConfiguracao(ambiente = process.env) {
   const obrigatorias = ['TOKEN_DISCORD', 'ID_SERVIDOR', 'ID_CARGO_MEMBRO'];
   for (const chave of obrigatorias) {
@@ -20,9 +25,12 @@ export function lerConfiguracao(ambiente = process.env) {
   })) {
     const canalCategoriaPadrao = categoria === 'entradaCall' || categoria === 'saidaCall'
       ? ambiente.ID_CANAL_VOZ?.trim()
-      : categoria === 'limpeza' ? ambiente.ID_CANAL_MODERACAO?.trim() : undefined;
-    const valor = ambiente[chave]?.trim() || canalCategoriaPadrao || ambiente.ID_CANAL_LOGS?.trim();
-    if (!valor) throw new Error(`Preencha ${chave} (ou ID_CANAL_LOGS como padrão) no arquivo .env.`);
+      : categoria === 'limpeza' ? CANAIS_LIMPEZA_POR_SERVIDOR[ambiente.ID_SERVIDOR.trim()] : undefined;
+    const canalGeralPadrao = categoria === 'limpeza' ? undefined : ambiente.ID_CANAL_LOGS?.trim();
+    const valor = ambiente[chave]?.trim() || canalCategoriaPadrao || canalGeralPadrao;
+    if (!valor) throw new Error(categoria === 'limpeza'
+      ? 'Preencha ID_CANAL_LIMPEZA no ambiente da hospedagem ou no arquivo .env. Os avisos de limpeza precisam de um destino próprio.'
+      : `Preencha ${chave} (ou ID_CANAL_LOGS como padrão) no arquivo .env.`);
     if (!/^\d{17,20}$/.test(valor)) throw new Error(`${chave} deve ser um ID do Discord (somente números).`);
     idsCanaisLogs[categoria] = valor;
   }
