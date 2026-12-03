@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
-const ARQUIVOS = { instagram: 'instagram', curtir: 'coracao', favoritar: 'estrela', configurar: 'martelo' };
+const ARQUIVOS = { instagram: 'instagram', curtir: 'coracao', curtido: 'coracao_cheio',
+  favoritar: 'estrela', favoritado: 'estrela_cheia', configurar: 'martelo' };
 
 export async function prepararIconesInstagram(cliente) {
   const existentes = await cliente.application.emojis.fetch();

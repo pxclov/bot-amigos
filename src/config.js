@@ -5,6 +5,9 @@ const CANAIS_LIMPEZA_POR_SERVIDOR = {
 const CANAIS_INSTAGRAM_POR_SERVIDOR = {
   '1555405459920392223': '1577976880731259021',
 };
+const CARGOS_INSTAGRAM_POR_SERVIDOR = {
+  '1555405459920392223': '1577979049274380378',
+};
 
 export function lerConfiguracao(ambiente = process.env) {
   const obrigatorias = ['TOKEN_DISCORD', 'ID_SERVIDOR', 'ID_CARGO_MEMBRO'];
@@ -42,11 +45,17 @@ export function lerConfiguracao(ambiente = process.env) {
   if (idCanalInstagram && !/^\d{17,20}$/.test(idCanalInstagram)) {
     throw new Error('ID_CANAL_INSTAGRAM deve ser um ID do Discord (somente números).');
   }
+  const idCargoInstagram = ambiente.ID_CARGO_INSTAGRAM?.trim()
+    || CARGOS_INSTAGRAM_POR_SERVIDOR[ambiente.ID_SERVIDOR.trim()] || null;
+  if (idCanalInstagram && (!idCargoInstagram || !/^\d{17,20}$/.test(idCargoInstagram))) {
+    throw new Error('Preencha ID_CARGO_INSTAGRAM com o ID do cargo autorizado a usar /ig.');
+  }
   return {
     token: ambiente.TOKEN_DISCORD.trim(),
     idServidor: ambiente.ID_SERVIDOR.trim(),
     idCargoMembro: ambiente.ID_CARGO_MEMBRO.trim(),
     idsCanaisLogs,
     idCanalInstagram,
+    idCargoInstagram,
   };
 }

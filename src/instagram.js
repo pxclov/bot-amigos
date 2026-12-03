@@ -1,6 +1,7 @@
-import { ActionRowBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { criarBotaoInstagram, criarCardInstagram } from './instagram-visual.js';
+import { ActionRowBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { criarBotaoInstagram, criarCardInstagram, iconeInstagram } from './instagram-visual.js';
 import { prepararIconesInstagram } from './instagram-icones.js';
+import { registrarComandoInstagram } from './instagram-comando.js';
 
 const EXTENSOES = /\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i;
 
@@ -62,56 +63,83 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
   return {
     async preparar(cliente) {
       if (!configuracao.idCanalInstagram) return;
+      await registrarComandoInstagram(cliente, configuracao);
       try { icones = await prepararIconesInstagram(cliente); }
       catch (erro) { registrarErro('Não foi possível preparar os ícones do Instagram; usando emojis padrão', erro); }
     },
 
-    async aoReceberMensagem(mensagem) {
-      if (!configuracao.idCanalInstagram || mensagem.guildId !== configuracao.idServidor
-        || mensagem.channelId !== configuracao.idCanalInstagram || mensagem.author.bot || mensagem.webhookId) return false;
-      if (!mensagem.attachments.size) return false;
-      if (publicando.has(mensagem.id) || dados.listar().some(postagem => postagem.idOrigem === mensagem.id)) return true;
-      publicando.add(mensagem.id);
+    async aoPublicar(interacao) {
+      if (!interacao.isChatInputCommand?.() || interacao.commandName !== 'ig') return;
+      if (!configuracao.idCanalInstagram || interacao.guildId !== configuracao.idServidor || !interacao.guild) {
+        await responder(interacao, 'O /ig só está disponível no servidor configurado.');
+        return;
+      }
+      if (publicando.has(interacao.id)) return;
+      publicando.add(interacao.id);
       let enviada;
       let registrada = false;
       try {
-        const anexos = [...mensagem.attachments.values()];
+        await interacao.deferReply({ flags: MessageFlags.Ephemeral });
+        const membro = await interacao.guild.members.fetch({ user: interacao.user.id, force: true });
+        if (!configuracao.idCargoInstagram || !membro.roles.cache.has(configuracao.idCargoInstagram)) {
+          await interacao.editReply({ content: `Somente membros com o cargo <@&${configuracao.idCargoInstagram}> podem usar /ig.`, allowedMentions: { parse: [] } });
+          return;
+        }
+        const existente = dados.listar().find(postagem => postagem.idOrigem === interacao.id);
+        if (existente) {
+          await interacao.editReply({ content: `Postagem já publicada: https://discord.com/channels/${existente.idServidor}/${existente.idCanal}/${existente.idMensagem}` });
+          return;
+        }
+        const anexos = [interacao.options.getAttachment('midia', true)];
+        for (let indice = 2; indice <= 10; indice++) {
+          const anexo = interacao.options.getAttachment(`midia${indice}`);
+          if (anexo) anexos.push(anexo);
+        }
+        const legenda = interacao.options.getString('legenda') ?? '';
+        const canal = await interacao.guild.channels.fetch(configuracao.idCanalInstagram);
+        if (!canal || canal.guildId !== configuracao.idServidor || canal.type !== ChannelType.GuildText) {
+          throw new Error('O destino do Instagram precisa ser um canal de texto deste servidor.');
+        }
         if (anexos.length > 10 || anexos.some(anexo => !EXTENSOES.test(anexo.name)
           || (anexo.contentType && !/^(image|video)\//.test(anexo.contentType)))) {
           throw new Error('Envie até 10 fotos, GIFs ou vídeos (PNG, JPG, WebP, GIF, MP4, WebM ou MOV).');
         }
-        if (mensagem.content.length > 2000) throw new Error('A legenda pode ter até 2.000 caracteres.');
+        if (legenda.length > 2000) throw new Error('A legenda pode ter até 2.000 caracteres.');
         const limite = 10 * 1024 * 1024;
         if (anexos.some(anexo => anexo.size > limite) || anexos.reduce((soma, anexo) => soma + anexo.size, 0) > 100 * 1024 * 1024) {
           throw new Error('Os arquivos ultrapassam o limite de reenvio do bot. Envie arquivos menores.');
         }
         const postagem = {
-          idMensagem: mensagem.id, idOrigem: mensagem.id, idAutor: mensagem.author.id,
-          idServidor: mensagem.guildId, idCanal: mensagem.channelId,
-          legenda: mensagem.content, curtidas: [], favoritos: [],
+          idMensagem: interacao.id, idOrigem: interacao.id, idAutor: interacao.user.id,
+          idServidor: interacao.guildId, idCanal: canal.id,
+          legenda, curtidas: [], favoritos: [],
           midias: anexos.map((anexo, indice) => ({
-            nome: `ig-${mensagem.id}-${indice}.${anexo.name.match(EXTENSOES)[1].toLowerCase()}`,
+            nome: `ig-${interacao.id}-${indice}.${anexo.name.match(EXTENSOES)[1].toLowerCase()}`,
             descricao: `Mídia ${indice + 1} da postagem`, spoiler: Boolean(anexo.spoiler),
           })),
         };
-        // Reenvia os arquivos: o card não depende do anexo da mensagem que será removida.
-        enviada = await mensagem.channel.send({ ...criarCardInstagram(postagem, icones),
+        // Reenvia os anexos do comando para a postagem no canal de destino.
+        enviada = await canal.send({ ...criarCardInstagram(postagem, icones),
           files: anexos.map((anexo, indice) => ({ attachment: anexo.url, name: postagem.midias[indice].nome })),
         });
         postagem.idMensagem = enviada.id;
         await enviada.edit(criarCardInstagram(postagem, icones));
         dados.salvar(postagem);
         registrada = true;
-        try { await mensagem.delete(); }
-        catch (erro) { if (erro.code !== 10008) registrarErro('Postagem criada, mas a mensagem original não pôde ser removida', erro); }
+        await interacao.editReply({ content: `Postagem publicada: https://discord.com/channels/${postagem.idServidor}/${postagem.idCanal}/${postagem.idMensagem}` });
       } catch (erro) {
         registrarErro('Falha ao publicar no Instagram', erro);
         if (enviada && !registrada) {
           try { await enviada.delete(); } catch (falha) { registrarErro('Falha ao remover publicação incompleta', falha); }
         }
-        await mensagem.channel.send({ content: 'Não consegui criar a postagem; sua mensagem original foi preservada. Confira o formato e o tamanho dos arquivos (legenda de até 2.000 caracteres) e as permissões do bot.',
-          allowedMentions: { parse: [] } });
-      } finally { publicando.delete(mensagem.id); }
+        try {
+          const content = registrada
+            ? 'A postagem foi publicada, mas houve uma falha na confirmação. Confira o canal de IG antes de tentar novamente.'
+            : 'Não consegui publicar. Confira seu cargo, as permissões do bot, o formato e o tamanho das mídias (até 10 MiB por arquivo) e a legenda (até 2.000 caracteres).';
+          if (interacao.deferred) await interacao.editReply({ content, allowedMentions: { parse: [] } });
+          else await responder(interacao, content);
+        } catch (falha) { registrarErro('Falha ao responder ao comando /ig', falha); }
+      } finally { publicando.delete(interacao.id); }
       return true;
     },
 
@@ -186,7 +214,11 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
             dados.salvar(atual);
             await interacao.editReply({ content: atual.favoritos.includes(interacao.user.id)
               ? 'Postagem salva nos seus favoritos.' : 'Postagem removida dos seus favoritos.',
-            components: [new ActionRowBuilder().addComponents(criarBotaoInstagram('favoritos', '0', 'Meus favoritos'))] });
+            components: [new ActionRowBuilder().addComponents(
+              criarBotaoInstagram('estadoFavorito', id, atual.favoritos.includes(interacao.user.id) ? 'Favoritado' : 'Não favoritado', ButtonStyle.Secondary,
+                iconeInstagram(icones, atual.favoritos.includes(interacao.user.id) ? 'favoritado' : 'favoritar')).setDisabled(true),
+              criarBotaoInstagram('favoritos', '0', 'Meus favoritos'),
+            )] });
           });
         }
       } catch (erro) {

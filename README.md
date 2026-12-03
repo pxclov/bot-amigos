@@ -13,7 +13,7 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
-- Transforma fotos, GIFs e vídeos enviados ao canal Instagram em cards rosas com curtidas, favoritos privados e configuração pelo autor.
+- Publica fotos, GIFs e vídeos pelo comando `/ig`, restrito ao cargo configurado, em cards rosas com curtidas, favoritos privados e configuração pelo autor.
 
 ## Configuração
 
@@ -98,23 +98,23 @@ Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recar
 
 ## Instagram do servidor
 
-O canal `・ig` (`1577976880731259021`) é o padrão para o servidor `1555405459920392223`. `ID_CANAL_INSTAGRAM` permite escolher outro canal. Em outros servidores, o recurso fica desativado até essa variável ser preenchida.
+O canal `・ig` (`1577976880731259021`) é o padrão para o servidor `1555405459920392223`. `ID_CANAL_INSTAGRAM` permite escolher outro canal. O cargo autorizado padrão é `1577979049274380378`, configurável em `ID_CARGO_INSTAGRAM`. Em outros servidores, preencha as duas variáveis para ativar o recurso.
 
-Para publicar, envie uma mensagem com **arquivos anexados** no canal Instagram. O texto da mensagem vira a legenda, com até 2.000 caracteres. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
+Para publicar, use **`/ig midia:<arquivo> legenda:<texto>`** no canal de comandos (ou em outro canal do servidor que permita comandos). A publicação vai sempre para o canal de Instagram; a confirmação fica privada no canal de origem. Somente membros com o cargo autorizado podem publicar, mesmo que sejam administradores. O bot consulta o cargo atual no Discord a cada publicação. `midia` é obrigatória; `legenda` é opcional e tem até 2.000 caracteres. Para uma galeria, adicione as opções `midia2` até `midia10`. Mensagens comuns com anexos não são mais convertidas automaticamente. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
 
 O card usa a cor `#E1306C`, ícone de Instagram rosa e `Post by @autor` no topo, mídia no centro e três botões dentro do card:
 
-- **Curtir:** adiciona ou remove a curtida do usuário e atualiza o contador público.
-- **Favoritar:** salva ou remove a postagem dos favoritos privados. A resposta visível somente para quem clicou contém **Meus favoritos**, com links e paginação.
+- **Curtir:** adiciona ou remove a curtida do usuário e atualiza o contador público. O coração fica preenchido enquanto houver pelo menos uma curtida e volta ao contorno quando a última for removida.
+- **Favoritar:** salva ou remove a postagem dos favoritos privados. A resposta visível somente para quem clicou mostra a estrela preenchida ao salvar (contorno ao remover) e **Meus favoritos**, com links e paginação. O botão público mantém o contorno: mensagens compartilhadas não têm ícones diferentes para cada membro, e favoritos são individuais.
 - **Configurar:** somente o autor pode abrir o menu, editar/remover a legenda ou excluir a postagem. A exclusão pede confirmação.
 
 Os cards usam **Components V2**, com Container e Media Gallery, para colocar imagens, GIFs, vídeos e botões no mesmo bloco. A API controla as margens, o tamanho dos botões, o player de vídeo e a animação de GIFs; não permite CSS arbitrário. Os componentes internos `findExportedComponentLazy(...)` não são executados pelo bot: ícones equivalentes de câmera, coração, estrela e martelo são emojis próprios da aplicação, desenhados em rosa. O código reaproveita esses emojis e cadastra os que faltarem ao iniciar. Se o cadastro estiver indisponível, usa emojis padrão e informa a falha no terminal.
 
-O bot reenvia as mídias como anexos da própria postagem e só remove a mensagem original após publicar e salvar os dados. Se não conseguir publicar, preserva o original. No canal Instagram, uma mensagem com mídia e legenda `cl`, `tomalerda` ou `eliefi` é tratada como postagem, sem executar a limpeza. Para remover um card, o autor usa **Configurar → Excluir postagem**; os comandos de limpeza de chat não removem cards enviados pelo bot.
+O bot reenvia as mídias como anexos da própria postagem e confirma o envio após salvar os dados. Se o registro falhar, tenta remover a postagem incompleta. Para remover um card, o autor usa **Configurar → Excluir postagem**; os comandos de limpeza de chat não removem cards enviados pelo bot. A legenda do `/ig` não executa comandos de limpeza.
 
 Postagens, curtidas, favoritos e autoria ficam em `dados/instagram.json`, fora do Git. Preserve a pasta `dados` em armazenamento persistente na hospedagem e execute uma única instância do bot. Os botões continuam funcionando após reiniciar desde que o arquivo seja mantido. Excluir manualmente um card ou seu canal também remove seu registro quando o bot recebe o evento. Eventos de exclusão ocorridos enquanto o bot está desligado não são reconciliados automaticamente.
 
-No canal Instagram, o bot precisa de **Ver Canal**, **Enviar Mensagens**, **Inserir Links**, **Anexar Arquivos**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens**. Os ícones pertencem à aplicação, sem exigir Gerenciar Emojis do servidor. Não há integração com contas do Instagram: as postagens ficam somente no Discord.
+No canal Instagram, o bot precisa de **Ver Canal**, **Enviar Mensagens**, **Inserir Links**, **Anexar Arquivos**, **Ler Histórico de Mensagens**. No canal de origem, os membros precisam poder usar comandos de aplicação. O bot registra ou atualiza somente `/ig` ao iniciar, sem substituir outros comandos. A restrição por cargo é validada pelo bot; o comando pode aparecer na lista para quem não tem o cargo, mas a publicação será recusada. Os ícones pertencem à aplicação, sem exigir Gerenciar Emojis do servidor. Não há integração com contas do Instagram: as postagens ficam somente no Discord.
 
 Os PNGs dos ícones estão em `assets/instagram`. Para regenerá-los no Windows: `powershell -File scripts/gerar-icones-instagram.ps1`. A hospedagem usa os PNGs já incluídos no repositório e não precisa executar esse script.
 

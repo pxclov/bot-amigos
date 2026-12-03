@@ -2,7 +2,11 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGa
   MediaGalleryItemBuilder, MessageFlags, SeparatorBuilder, TextDisplayBuilder } from 'discord.js';
 
 export const COR_INSTAGRAM = 0xe1306c;
-const ICONES_PADRAO = { instagram: '📷', curtir: '♡', favoritar: '⭐', configurar: '🔨' };
+const ICONES_PADRAO = { instagram: '📷', curtir: '🤍', curtido: '❤️', favoritar: '⭐', favoritado: '⭐', configurar: '🔨' };
+
+export function iconeInstagram(icones, tipo) {
+  return icones[tipo] ?? ICONES_PADRAO[tipo];
+}
 
 export function criarBotaoInstagram(acao, idPostagem, rotulo, estilo = ButtonStyle.Secondary, icone) {
   const botao = new ButtonBuilder().setCustomId(`ig:${acao}:${idPostagem}`).setLabel(rotulo).setStyle(estilo);
@@ -21,7 +25,7 @@ export function criarCardInstagram(postagem, icones = {}) {
   card.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
   card.addActionRowComponents(new ActionRowBuilder().addComponents(
     criarBotaoInstagram('curtir', postagem.idMensagem, `Curtir · ${postagem.curtidas.length}`, ButtonStyle.Secondary,
-      icones.curtir ?? '❤️'),
+      iconeInstagram(icones, postagem.curtidas.length ? 'curtido' : 'curtir')),
     criarBotaoInstagram('favoritar', postagem.idMensagem, 'Favoritar', ButtonStyle.Secondary,
       icones.favoritar ?? ICONES_PADRAO.favoritar),
     criarBotaoInstagram('configurar', postagem.idMensagem, 'Configurar', ButtonStyle.Secondary,

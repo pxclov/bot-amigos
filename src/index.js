@@ -64,9 +64,10 @@ async function validarServidor() {
     }
   }
   if (configuracao.idCanalInstagram) {
+    if (!await servidor.roles.fetch(configuracao.idCargoInstagram)) throw new Error('ID_CARGO_INSTAGRAM não existe neste servidor.');
     const canal = await obterCanalLogs(configuracao.idCanalInstagram);
     const permissoes = canal.permissionsFor(membroBot);
-    for (const permissao of ['ViewChannel', 'SendMessages', 'AttachFiles', 'EmbedLinks', 'ReadMessageHistory', 'ManageMessages']) {
+    for (const permissao of ['ViewChannel', 'SendMessages', 'AttachFiles', 'EmbedLinks', 'ReadMessageHistory']) {
       if (!permissoes?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal Instagram: ${permissao}.`);
     }
   }
@@ -85,11 +86,11 @@ observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
 observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
-observarEvento(Events.MessageCreate, async mensagem => {
-  if (await instagram.aoReceberMensagem(mensagem)) return;
-  await aoReceberComando(mensagem);
+observarEvento(Events.MessageCreate, aoReceberComando);
+observarEvento(Events.InteractionCreate, async interacao => {
+  if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
+  else await instagram.aoInteragir(interacao);
 });
-observarEvento(Events.InteractionCreate, instagram.aoInteragir);
 observarEvento(Events.MessageDelete, instagram.aoExcluirMensagem);
 observarEvento(Events.MessageBulkDelete, async mensagens => {
   await Promise.all([...mensagens.values()].map(mensagem => instagram.aoExcluirMensagem(mensagem)));
