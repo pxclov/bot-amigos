@@ -9,10 +9,11 @@ const config = { guildId: guild.id, memberRoleId: '223456789012345678' };
 const NOW = Date.parse('2026-12-03T12:00:00Z');
 function setup(send) {
   const logs = [];
+  const categories = [];
   const errors = [];
-  const handlers = createHandlers({ config, sendLog: send ?? (async data => logs.push(data)),
+  const handlers = createHandlers({ config, sendLog: send ?? (async (data, category) => { logs.push(data); categories.push(category); }),
     reportError: (...args) => errors.push(args), now: () => NOW });
-  return { ...handlers, logs, errors };
+  return { ...handlers, logs, categories, errors };
 }
 function member(extra = {}) {
   const cache = new Set();
@@ -33,6 +34,45 @@ test('configuração exige token e IDs numéricos válidos', () => {
   const env = { DISCORD_TOKEN: 'token', GUILD_ID: guild.id, MEMBER_ROLE_ID: config.memberRoleId, LOG_CHANNEL_ID: '523456789012345678' };
   assert.equal(readConfig(env).guildId, guild.id);
   assert.throws(() => readConfig({ ...env, GUILD_ID: 'servidor' }), /GUILD_ID/);
+});
+
+test('configuração resolve quatro canais distintos sem precisar do canal padrão', () => {
+  const env = { DISCORD_TOKEN: 'token', GUILD_ID: guild.id, MEMBER_ROLE_ID: config.memberRoleId,
+    LOG_ENTRY_CHANNEL_ID: '1577923136035356702', LOG_EXIT_CHANNEL_ID: '1577923187981946961',
+    LOG_VOICE_CHANNEL_ID: '1577923278193041408', LOG_MODERATION_CHANNEL_ID: '1577923321138384937' };
+  assert.deepEqual(readConfig(env).logChannelIds, {
+    entry: env.LOG_ENTRY_CHANNEL_ID, exit: env.LOG_EXIT_CHANNEL_ID,
+    voice: env.LOG_VOICE_CHANNEL_ID, moderation: env.LOG_MODERATION_CHANNEL_ID,
+  });
+  assert.throws(() => readConfig({ ...env, LOG_VOICE_CHANNEL_ID: '' }), /LOG_VOICE_CHANNEL_ID/);
+  assert.throws(() => readConfig({ ...env, LOG_EXIT_CHANNEL_ID: 'inválido' }), /LOG_EXIT_CHANNEL_ID/);
+});
+
+test('canal padrão mantém compatibilidade e canais específicos têm prioridade', () => {
+  const env = { DISCORD_TOKEN: 'token', GUILD_ID: guild.id, MEMBER_ROLE_ID: config.memberRoleId,
+    LOG_CHANNEL_ID: '523456789012345678', LOG_ENTRY_CHANNEL_ID: '1577923136035356702' };
+  assert.deepEqual(readConfig(env).logChannelIds, {
+    entry: env.LOG_ENTRY_CHANNEL_ID, exit: env.LOG_CHANNEL_ID,
+    voice: env.LOG_CHANNEL_ID, moderation: env.LOG_CHANNEL_ID,
+  });
+});
+
+test('encaminha entrada, saída, calls, mute e punições para suas categorias', async () => {
+  const h = setup();
+  await h.memberAdd(member());
+  await h.memberRemove(member());
+  await h.voiceUpdate(voice({ channelId: null }), voice());
+  await h.voiceUpdate(voice(), voice({ channelId: 'call2' }));
+  await h.voiceUpdate(voice(), voice({ channelId: null }));
+  await h.voiceUpdate(voice(), voice({ selfMute: true }));
+  await h.auditEntry(audit(AuditLogEvent.MemberBanAdd, { id: 'ban' }), guild);
+  await h.auditEntry(audit(AuditLogEvent.MemberBanRemove, { id: 'unban' }), guild);
+  await h.auditEntry(audit(AuditLogEvent.MemberKick, { id: 'kick' }), guild);
+  await h.auditEntry(audit(AuditLogEvent.MemberUpdate, { id: 'timeout', changes: [
+    { key: 'communication_disabled_until', new: new Date(NOW + 60_000).toISOString() },
+  ] }), guild);
+  assert.deepEqual(h.categories, ['entry', 'exit', 'voice', 'voice', 'voice', 'voice',
+    'moderation', 'moderation', 'moderation', 'moderation']);
 });
 
 test('entrada atribui cargo, registra membro e ignora outros servidores', async () => {
@@ -64,6 +104,7 @@ test('falha no cargo gera erro visível e ainda registra entrada', async () => {
   await h.memberAdd(member({ roles: { cache: new Set(), add: async () => { throw new Error('Sem permissão'); } } }));
   assert.equal(h.errors.length, 1);
   assert.deepEqual(h.logs.map(log => log.title), ['Falha ao atribuir cargo', 'Membro entrou no servidor']);
+  assert.deepEqual(h.categories, ['entry', 'entry']);
 });
 
 test('falha no envio de logs não impede o cargo automático', async () => {

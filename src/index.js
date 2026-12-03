@@ -22,16 +22,16 @@ const client = new Client({
   allowedMentions: { parse: [] },
 });
 
-async function getLogChannel() {
-  const channel = await client.channels.fetch(config.logChannelId);
+async function getLogChannel(channelId) {
+  const channel = await client.channels.fetch(channelId);
   if (!channel || channel.guildId !== config.guildId || channel.type !== ChannelType.GuildText) {
-    throw new Error('LOG_CHANNEL_ID deve apontar para um canal de texto do servidor configurado.');
+    throw new Error(`O canal de logs ${channelId} deve ser um canal de texto do servidor configurado.`);
   }
   return channel;
 }
 
-async function sendLog(data) {
-  const channel = await getLogChannel();
+async function sendLog(data, category = 'moderation') {
+  const channel = await getLogChannel(config.logChannelIds[category]);
   await channel.send({
     embeds: [new EmbedBuilder(data).setTimestamp().setFooter({ text: 'Logs do servidor' })],
     allowedMentions: { parse: [] },
@@ -46,10 +46,12 @@ async function validateServer() {
   if (!me.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('O bot precisa de Gerenciar Cargos.');
   if (!role.editable) throw new Error('Coloque o cargo do bot acima do cargo Membro na lista de cargos.');
   if (!me.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
-  const channel = await getLogChannel();
-  const permissions = channel.permissionsFor(me);
-  for (const permission of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
-    if (!permissions?.has(PermissionFlagsBits[permission])) throw new Error(`Permissão ausente no canal de logs: ${permission}.`);
+  for (const channelId of new Set(Object.values(config.logChannelIds))) {
+    const channel = await getLogChannel(channelId);
+    const permissions = channel.permissionsFor(me);
+    for (const permission of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
+      if (!permissions?.has(PermissionFlagsBits[permission])) throw new Error(`Permissão ausente no canal ${channelId}: ${permission}.`);
+    }
   }
 }
 

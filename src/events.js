@@ -14,7 +14,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
   const pendingRoles = new Set();
   const seenAuditEntries = new Map();
   const belongs = guild => guild?.id === config.guildId;
-  const log = (title, color, fields) => sendLog({ title, color, fields });
+  const log = (category, title, color, fields) => sendLog({ title, color, fields }, category);
 
   async function assignRole(member) {
     if (member.roles.cache.has(config.memberRoleId)) return true;
@@ -25,7 +25,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
       return true;
     } catch (error) {
       reportError('Não foi possível atribuir o cargo Membro', error);
-      await log('Falha ao atribuir cargo', RED, [
+      await log('entry', 'Falha ao atribuir cargo', RED, [
         field('Membro', person(member.id, member.user)),
         field('Verifique', 'A permissão Gerenciar Cargos e a posição do cargo do bot acima do cargo Membro.'),
       ]);
@@ -40,7 +40,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
       if (!belongs(member.guild)) return;
       // Uma falha no canal de logs não impede a atribuição do cargo.
       const assigned = await assignRole(member);
-      await log('Membro entrou no servidor', GREEN, [
+      await log('entry', 'Membro entrou no servidor', GREEN, [
         field('Membro', person(member.id, member.user)),
         field('Cargo', member.pending ? 'Aguardando aceitar as regras do servidor.' :
           assigned ? `<@&${config.memberRoleId}>` : 'Cargo não atribuído neste evento; confira eventuais erros acima.'),
@@ -54,7 +54,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
 
     async memberRemove(member) {
       if (!belongs(member.guild)) return;
-      await log('Membro saiu do servidor', RED, [
+      await log('exit', 'Membro saiu do servidor', RED, [
         field('Membro', person(member.id, member.user)),
         field('Observação', 'Saídas por banimento ou expulsão também geram um registro de moderação separado.'),
       ]);
@@ -65,7 +65,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
       const fields = [field('Membro', person(newState.id, newState.member?.user))];
       if (oldState.channelId !== newState.channelId) {
         const title = !oldState.channelId ? 'Entrou na call' : !newState.channelId ? 'Saiu da call' : 'Mudou de call';
-        await log(title, BLUE, [
+        await log('voice', title, BLUE, [
           ...fields,
           ...(oldState.channelId ? [field('Canal anterior', channel(oldState.channelId))] : []),
           ...(newState.channelId ? [field('Canal atual', channel(newState.channelId))] : []),
@@ -84,7 +84,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
           changes.push(newState[key] ? enabled : disabled);
         }
       }
-      if (changes.length) await log('Alteração de voz na call', YELLOW, [
+      if (changes.length) await log('voice', 'Alteração de voz na call', YELLOW, [
         ...fields, field('Canal', channel(newState.channelId)), field('Alterações', changes.join('\n')),
       ]);
     },
@@ -119,7 +119,7 @@ export function createHandlers({ config, sendLog, reportError, now = Date.now })
       if (!title) return;
       seenAuditEntries.set(entry.id, time + 300_000);
       try {
-        await log(title, YELLOW, fields);
+        await log('moderation', title, YELLOW, fields);
       } catch (error) {
         seenAuditEntries.delete(entry.id);
         throw error;
