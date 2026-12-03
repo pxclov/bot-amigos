@@ -13,13 +13,14 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
+- Transforma fotos, GIFs e vídeos enviados ao canal Instagram em cards rosas com curtidas, favoritos privados e configuração pelo autor.
 
 ## Configuração
 
 1. Instale o **Node.js 22.12 ou superior**.
 2. Abra o [Discord Developer Portal](https://discord.com/developers/applications), crie uma aplicação e abra a seção **Bot**.
 3. Na seção Bot, habilite **Server Members Intent** e **Message Content Intent** em Privileged Gateway Intents e salve. O segundo é necessário para reconhecer `cl` e `tomalerda` nas mensagens. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Presence Intent não é necessário. Se aparecer `Used disallowed intents`, confira essas duas opções antes de reiniciar.
-4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Read Message History** e **Manage Messages**. Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
+4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Attach Files**, **Read Message History** e **Manage Messages**. Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
 5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada e saída de membros, entrada e saída de call, mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. Você pode restringir a visualização aos administradores.
 6. No Discord, habilite **Configurações de usuário > Avançado > Modo desenvolvedor**. Clique com o botão direito no servidor, no cargo e no canal para copiar seus IDs.
 7. No terminal, dentro desta pasta, execute:
@@ -42,6 +43,7 @@ Bot de Discord em Node.js com mensagens de log em português.
    ID_CANAL_SAIDA_CALL=id_do_canal_de_saida_de_call
    ID_CANAL_MODERACAO=id_do_canal_de_ban
    ID_CANAL_LIMPEZA=id_do_canal_de_avisos_de_limpeza
+   ID_CANAL_INSTAGRAM=id_do_canal_de_postagens
    ```
 
 9. Inicie:
@@ -94,6 +96,28 @@ O bloqueio termina ao completar os 10 minutos ou quando o canal é excluído. Um
 
 Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recarregados ao reiniciar. Mantenha a pasta `dados` em armazenamento persistente na hospedagem e execute uma única instância do bot. Se a hospedagem apagar essa pasta em um novo deploy, os bloqueios salvos também serão perdidos. Um arquivo inválido impede a inicialização e gera um erro no terminal, em vez de liberar silenciosamente os usuários.
 
+## Instagram do servidor
+
+O canal `・ig` (`1577976880731259021`) é o padrão para o servidor `1555405459920392223`. `ID_CANAL_INSTAGRAM` permite escolher outro canal. Em outros servidores, o recurso fica desativado até essa variável ser preenchida.
+
+Para publicar, envie uma mensagem com **arquivos anexados** no canal Instagram. O texto da mensagem vira a legenda, com até 2.000 caracteres. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
+
+O card usa a cor `#E1306C`, ícone de Instagram rosa e `Post by @autor` no topo, mídia no centro e três botões dentro do card:
+
+- **Curtir:** adiciona ou remove a curtida do usuário e atualiza o contador público.
+- **Favoritar:** salva ou remove a postagem dos favoritos privados. A resposta visível somente para quem clicou contém **Meus favoritos**, com links e paginação.
+- **Configurar:** somente o autor pode abrir o menu, editar/remover a legenda ou excluir a postagem. A exclusão pede confirmação.
+
+Os cards usam **Components V2**, com Container e Media Gallery, para colocar imagens, GIFs, vídeos e botões no mesmo bloco. A API controla as margens, o tamanho dos botões, o player de vídeo e a animação de GIFs; não permite CSS arbitrário. Os componentes internos `findExportedComponentLazy(...)` não são executados pelo bot: ícones equivalentes de câmera, coração, estrela e martelo são emojis próprios da aplicação, desenhados em rosa. O código reaproveita esses emojis e cadastra os que faltarem ao iniciar. Se o cadastro estiver indisponível, usa emojis padrão e informa a falha no terminal.
+
+O bot reenvia as mídias como anexos da própria postagem e só remove a mensagem original após publicar e salvar os dados. Se não conseguir publicar, preserva o original. No canal Instagram, uma mensagem com mídia e legenda `cl`, `tomalerda` ou `eliefi` é tratada como postagem, sem executar a limpeza. Para remover um card, o autor usa **Configurar → Excluir postagem**; os comandos de limpeza de chat não removem cards enviados pelo bot.
+
+Postagens, curtidas, favoritos e autoria ficam em `dados/instagram.json`, fora do Git. Preserve a pasta `dados` em armazenamento persistente na hospedagem e execute uma única instância do bot. Os botões continuam funcionando após reiniciar desde que o arquivo seja mantido. Excluir manualmente um card ou seu canal também remove seu registro quando o bot recebe o evento. Eventos de exclusão ocorridos enquanto o bot está desligado não são reconciliados automaticamente.
+
+No canal Instagram, o bot precisa de **Ver Canal**, **Enviar Mensagens**, **Inserir Links**, **Anexar Arquivos**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens**. Os ícones pertencem à aplicação, sem exigir Gerenciar Emojis do servidor. Não há integração com contas do Instagram: as postagens ficam somente no Discord.
+
+Os PNGs dos ícones estão em `assets/instagram`. Para regenerá-los no Windows: `powershell -File scripts/gerar-icones-instagram.ps1`. A hospedagem usa os PNGs já incluídos no repositório e não precisa executar esse script.
+
 ## Comportamento e limites
 
 - O bot atende apenas ao servidor definido em `ID_SERVIDOR`.
@@ -118,3 +142,5 @@ Os testes locais simulam eventos sem precisar do token. Depois de configurar, co
 - [Eventos do Discord](https://docs.discord.com/developers/events/gateway-events)
 - [Auditoria do Discord](https://docs.discord.com/developers/resources/audit-log)
 - [discord.js](https://discord.js.org/docs/packages/discord.js/14.28.1)
+- [Components V2 e Media Gallery](https://docs.discord.com/developers/components/reference)
+- [Emojis da aplicação](https://docs.discord.com/developers/resources/emoji#application-owned-emoji)

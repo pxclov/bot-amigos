@@ -35,6 +35,10 @@ testar('configuração exige token e IDs numéricos válidos', () => {
     ID_CANAL_LOGS: '523456789012345678', ID_CANAL_LIMPEZA: '1577933695937945772' };
   verificar.equal(lerConfiguracao(ambiente).idServidor, servidor.id);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_SERVIDOR: 'servidor' }), /ID_SERVIDOR/);
+  verificar.equal(lerConfiguracao(ambiente).idCanalInstagram, null);
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223' }).idCanalInstagram, '1577976880731259021');
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: '123456789012345679' }).idCanalInstagram, '123456789012345679');
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: 'inválido' }), /ID_CANAL_INSTAGRAM/);
 });
 
 testar('configuração resolve sete canais distintos sem precisar do canal padrão', () => {

@@ -4,12 +4,16 @@ import { criarManipuladores } from './events.js';
 import { criarManipuladorComandos } from './comandos.js';
 import { criarControleBloqueios } from './bloqueios.js';
 import { resolve } from 'node:path';
+import { criarInstagram } from './instagram.js';
+import { criarDadosInstagram } from './instagram-dados.js';
 
 let configuracao;
 let bloqueios;
+let dadosInstagram;
 try {
   configuracao = lerConfiguracao();
   bloqueios = criarControleBloqueios({ caminho: resolve('dados/bloqueios-limpeza.json') });
+  dadosInstagram = criarDadosInstagram({ caminho: resolve('dados/instagram.json') });
 } catch (erro) {
   console.error(erro.message);
   process.exit(1);
@@ -59,9 +63,18 @@ async function validarServidor() {
       if (!permissoes?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal ${idCanal}: ${permissao}.`);
     }
   }
+  if (configuracao.idCanalInstagram) {
+    const canal = await obterCanalLogs(configuracao.idCanalInstagram);
+    const permissoes = canal.permissionsFor(membroBot);
+    for (const permissao of ['ViewChannel', 'SendMessages', 'AttachFiles', 'EmbedLinks', 'ReadMessageHistory', 'ManageMessages']) {
+      if (!permissoes?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal Instagram: ${permissao}.`);
+    }
+  }
 }
 
 const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErro });
+const instagram = criarInstagram({ configuracao, dados: dadosInstagram, registrarErro });
+const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {
   cliente.on(evento, (...argumentos) => {
     Promise.resolve().then(() => manipulador(...argumentos)).catch(erro => registrarErro(evento, erro));
@@ -72,9 +85,20 @@ observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
 observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
-observarEvento(Events.MessageCreate, criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios }));
-function aoExcluirCanal(canal) {
-  if (canal.guildId === configuracao.idServidor) bloqueios.remover(canal.guildId, canal.id);
+observarEvento(Events.MessageCreate, async mensagem => {
+  if (await instagram.aoReceberMensagem(mensagem)) return;
+  await aoReceberComando(mensagem);
+});
+observarEvento(Events.InteractionCreate, instagram.aoInteragir);
+observarEvento(Events.MessageDelete, instagram.aoExcluirMensagem);
+observarEvento(Events.MessageBulkDelete, async mensagens => {
+  await Promise.all([...mensagens.values()].map(mensagem => instagram.aoExcluirMensagem(mensagem)));
+});
+async function aoExcluirCanal(canal) {
+  if (canal.guildId === configuracao.idServidor) {
+    bloqueios.remover(canal.guildId, canal.id);
+    await instagram.aoExcluirCanal(canal);
+  }
 }
 observarEvento(Events.ChannelDelete, aoExcluirCanal);
 observarEvento(Events.ThreadDelete, aoExcluirCanal);
@@ -83,8 +107,10 @@ cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
 cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
+    await instagram.preparar(cliente);
     console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático e logs ativos.`);
     console.log(`Canal de logs de limpeza: ${configuracao.idsCanaisLogs.limpeza}`);
+    if (configuracao.idCanalInstagram) console.log(`Canal Instagram: ${configuracao.idCanalInstagram}`);
     await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Cargo automático e logs de membros, voz e moderação ativos.' });
   } catch (erro) {
     registrarErro('Falha na configuração do servidor', erro);
