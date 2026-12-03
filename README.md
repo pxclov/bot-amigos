@@ -11,13 +11,14 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Registra aplicação, alteração e remoção manual de castigos (timeout).
 - Registra bans, remoções de bans e expulsões, com responsável e motivo quando disponíveis.
 - Envia os logs para canais separados por categoria, sem disparar menções.
+- Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 
 ## Configuração
 
 1. Instale o **Node.js 22.12 ou superior**.
 2. Abra o [Discord Developer Portal](https://discord.com/developers/applications), crie uma aplicação e abra a seção **Bot**.
-3. Na seção Bot, habilite **Server Members Intent** em Privileged Gateway Intents. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Message Content Intent e Presence Intent não são necessários.
-4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages** e **Embed Links**. Abra o link gerado e adicione o bot ao servidor.
+3. Na seção Bot, habilite **Server Members Intent** e **Message Content Intent** em Privileged Gateway Intents e salve. O segundo é necessário para reconhecer `cl` e `tomalerda` nas mensagens. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Presence Intent não é necessário. Se aparecer `Used disallowed intents`, confira essas duas opções antes de reiniciar.
+4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Read Message History** e **Manage Messages**. Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
 5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada, saída, voz/mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. Você pode restringir a visualização aos administradores.
 6. No Discord, habilite **Configurações de usuário > Avançado > Modo desenvolvedor**. Clique com o botão direito no servidor, no cargo e no canal para copiar seus IDs.
 7. No terminal, dentro desta pasta, execute:
@@ -54,11 +55,21 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 | `ID_CANAL_ENTRADA` | Entrada no servidor e falha na atribuição de cargo |
 | `ID_CANAL_SAIDA` | Saída do servidor |
 | `ID_CANAL_VOZ` | Entrada, saída e troca de call; mute/desmute de microfone e ouvidos |
-| `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
+| `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões, limpezas de mensagens e aviso de bot online |
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica. Para usar um único canal, preencha apenas essa variável de canal.
 
 As variáveis de ambiente agora usam nomes em português. Ao atualizar uma instalação anterior, renomeie as chaves do `.env` conforme o `.env.example`, preservando os valores do token e dos IDs. Os nomes antigos em inglês não são mais utilizados.
+
+## Limpar as próprias mensagens
+
+Envie **apenas** `cl` ou `tomalerda` em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens; as mensagens de outras pessoas são preservadas.
+
+O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e remove as mensagens do autor anteriores ao comando, além do próprio comando. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
+
+Avisos gerados pelo Discord e a mensagem de abertura de uma thread são preservados. Em tópicos, envie o comando como uma resposta, não como a publicação inicial.
+
+O bot precisa de **Ver Canal**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens** no chat usado. Para avisar sobre erros, precisa também de **Enviar Mensagens** (ou **Enviar Mensagens em Threads**, quando aplicável). A conclusão é registrada no canal de moderação. Uma segunda solicitação do mesmo autor no mesmo canal é ignorada enquanto a primeira estiver em andamento. Se a limpeza falhar, o bot avisa que ela pode ter sido parcial; é possível tentar novamente. Limpezas não são retomadas automaticamente após reiniciar o processo.
 
 ## Comportamento e limites
 

@@ -1,6 +1,7 @@
 import { ChannelType, Client, EmbedBuilder, Events, GatewayIntentBits, Partials, PermissionFlagsBits } from 'discord.js';
 import { lerConfiguracao } from './config.js';
 import { criarManipuladores } from './events.js';
+import { criarManipuladorComandos } from './comandos.js';
 
 let configuracao;
 try {
@@ -17,7 +18,8 @@ function registrarErro(contexto, erro) {
 
 const cliente = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration],
+    GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration,
+    GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   partials: [Partials.GuildMember, Partials.User],
   allowedMentions: { parse: [] },
 });
@@ -66,6 +68,7 @@ observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
 observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
+observarEvento(Events.MessageCreate, criarManipuladorComandos({ configuracao, enviarLog, registrarErro }));
 cliente.on(Events.Error, erro => registrarErro('Discord', erro));
 cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
 cliente.once(Events.ClientReady, async () => {
@@ -87,7 +90,7 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
 try {
   await cliente.login(configuracao.token);
 } catch (erro) {
-  registrarErro('Não foi possível conectar. Confira o token e o Server Members Intent', erro);
+  registrarErro('Não foi possível conectar. Confira o token e habilite Server Members Intent e Message Content Intent em Bot > Privileged Gateway Intents no Discord Developer Portal', erro);
   await cliente.destroy();
   process.exitCode = 1;
 }
