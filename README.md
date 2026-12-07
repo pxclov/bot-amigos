@@ -181,3 +181,8 @@ Os testes locais simulam eventos sem precisar do token. Depois de configurar, co
 ## Atualização: drops desativados
 
 Os baús aleatórios foram desativados. Botões antigos não pagam moedas. Saldos existentes, recompensas por call e compra de cargos permanecem. O canal 1579392779799232614 recebe avisos de início e encerramento normal; quedas abruptas não permitem aviso de offline. ID_CANAL_STATUS permite alterar esse destino.
+
+## Mensagens do criador
+
+Use /falar canal:#canal mensagem:texto. Somente o usuário 1338565354267607182 pode enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
+
