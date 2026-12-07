@@ -177,3 +177,7 @@ Os testes locais simulam eventos sem precisar do token. Depois de configurar, co
 - [discord.js](https://discord.js.org/docs/packages/discord.js/14.28.1)
 - [Components V2 e Media Gallery](https://docs.discord.com/developers/components/reference)
 - [Emojis da aplicação](https://docs.discord.com/developers/resources/emoji#application-owned-emoji)
+
+## Atualização: drops desativados
+
+Os baús aleatórios foram desativados. Botões antigos não pagam moedas. Saldos existentes, recompensas por call e compra de cargos permanecem. O canal 1579392779799232614 recebe avisos de início e encerramento normal; quedas abruptas não permitem aviso de offline. ID_CANAL_STATUS permite alterar esse destino.

@@ -67,6 +67,9 @@ export function lerConfiguracao(ambiente = process.env) {
   }
   const idCanalBaus = ambiente.ID_CANAL_BAUS?.trim() || CANAIS_BAUS_POR_SERVIDOR[ambiente.ID_SERVIDOR.trim()] || null;
   if (idCanalBaus && !/^\d{17,20}$/.test(idCanalBaus)) throw new Error('ID_CANAL_BAUS deve ser um ID do Discord (somente números).');
+  const canalStatus = ambiente.ID_CANAL_STATUS?.trim() || (ambiente.ID_SERVIDOR.trim() === '1555405459920392223' ? '1579392779799232614' : null);
+  if (canalStatus && !/^\d{17,20}$/.test(canalStatus)) throw new Error('ID_CANAL_STATUS deve ser um ID do Discord.');
+  if (canalStatus) idsCanaisLogs.status = canalStatus;
   return {
     token: ambiente.TOKEN_DISCORD.trim(),
     idServidor: ambiente.ID_SERVIDOR.trim(),

@@ -41,7 +41,7 @@ const cliente = new Client({
 async function enviarLog(dados, categoria = 'moderacao') {
   const idCanal = configuracao.idsCanaisLogs[categoria];
   if (!idCanal) return;
-  const canal = await obterCanalTexto(cliente, configuracao.idServidor, idCanal, VARIAVEIS_CANAIS_LOGS[categoria]);
+  const canal = await obterCanalTexto(cliente, configuracao.idServidor, idCanal, VARIAVEIS_CANAIS_LOGS[categoria] ?? 'ID_CANAL_STATUS');
   await canal.send({
     embeds: [new EmbedBuilder(dados).setTimestamp().setFooter({ text: 'Logs do servidor' })],
     allowedMentions: { parse: [] },
@@ -120,7 +120,7 @@ cliente.once(Events.ClientReady, async () => {
     console.log(`Logs de mute: ${configuracao.idsCanaisLogs.voz ?? 'desativados'}`);
     if (!configuracao.idCanalInstagram) console.log('Instagram desativado.');
     if (configuracao.idCanalInstagram) console.log(`Canal Instagram: ${configuracao.idCanalInstagram}`);
-    await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Bot iniciado. Os recursos disponíveis seguem a configuração do servidor.' })
+    await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Bot iniciado. Os recursos disponíveis seguem a configuração do servidor.' }, 'status')
       .catch(erro => registrarErro('Falha ao enviar aviso de bot online', erro));
   } catch (erro) {
     registrarErro('Falha na configuração do servidor', erro);
@@ -130,8 +130,17 @@ cliente.once(Events.ClientReady, async () => {
   }
 });
 
+let encerrando = false;
 for (const sinal of ['SIGINT', 'SIGTERM']) {
-  process.once(sinal, () => { ovocoins.parar(); cliente.destroy(); });
+  process.once(sinal, async () => {
+    if (encerrando) return;
+    encerrando = true;
+    ovocoins.parar();
+    const limite = setTimeout(() => { cliente.destroy(); process.exit(0); }, 5000);
+    try { await enviarLog({ title: 'Bot offline', color: 0xed4245, description: 'Encerramento normal do bot.' }, 'status'); }
+    catch (erro) { registrarErro('Falha ao avisar encerramento', erro); }
+    finally { clearTimeout(limite); await cliente.destroy(); }
+  });
 }
 
 try {

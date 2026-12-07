@@ -1,14 +1,11 @@
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
-import { obterCanalTexto } from './canais.js';
+import { MessageFlags } from 'discord.js';
 import { HORA_MS, PRECO_CARGO } from './ovocoins-dados.js';
 import { criarTempoOvocoins } from './ovocoins-voz.js';
-import { criarBausOvocoins } from './ovocoins-baus.js';
 import { criarLojaCargos } from './ovocoins-cargo.js';
 import { registrarComandosOvocoins } from './ovocoins-comandos.js';
 
 export function criarOvocoins({ dados, configuracao, registrarErro }) {
   const tempo = criarTempoOvocoins({ dados, idServidor: configuracao.idServidor });
-  const baus = criarBausOvocoins({ dados, configuracao, registrarErro });
   const comprarCargo = criarLojaCargos({ dados });
   let servidor;
   let temporizador;
@@ -22,19 +19,14 @@ export function criarOvocoins({ dados, configuracao, registrarErro }) {
     async iniciar(cliente) {
       if (!configuracao.idCanalBaus || iniciado) return;
       servidor = await cliente.guilds.fetch(configuracao.idServidor);
-      const canal = await obterCanalTexto(cliente, configuracao.idServidor, configuracao.idCanalBaus, 'ID_CANAL_BAUS');
-      const bot = await servidor.members.fetchMe();
-      for (const permissao of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
-        if (!canal.permissionsFor(bot)?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal de baús: ${permissao}`);
-      }
       await registrarComandosOvocoins(cliente, configuracao);
-      await baus.iniciar(cliente);
+      dados.alterar(estado => { estado.bau = null; estado.proximoBauEm = 0; });
       tempo.iniciar(servidor.voiceStates.cache.values());
       iniciado = true;
       temporizador = setInterval(() => {
         if (!cliente.isReady() || !servidor.available) { pausar(); return; }
         try { tempo.salvar(); } catch (erro) { registrarErro('Falha ao creditar tempo de call', erro); }
-        baus.verificar(cliente).catch(erro => registrarErro('Falha no drop de baú', erro));
+
       }, 30_000);
       temporizador.unref();
     },
@@ -55,7 +47,7 @@ export function criarOvocoins({ dados, configuracao, registrarErro }) {
           await interacao.reply({ content: 'As ovocoins não estão disponíveis aqui no momento.', flags: MessageFlags.Ephemeral });
           return true;
         }
-        if (bau) await baus.aoAbrir(interacao);
+        if (bau) await interacao.reply({ content: 'Os drops de ovocoins foram desativados.', flags: MessageFlags.Ephemeral });
         else {
           await interacao.deferReply({ flags: MessageFlags.Ephemeral });
           tempo.salvar();
