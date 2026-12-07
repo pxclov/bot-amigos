@@ -6,6 +6,7 @@ import { criarControleBloqueios } from './bloqueios.js';
 import { resolve } from 'node:path';
 import { criarInstagram } from './instagram.js';
 import { criarDadosInstagram } from './instagram-dados.js';
+import { criarManipuladorBan, registrarComandoBan } from './ban.js';
 
 let configuracao;
 let bloqueios;
@@ -75,6 +76,7 @@ async function validarServidor() {
 
 const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErro });
 const instagram = criarInstagram({ configuracao, dados: dadosInstagram, registrarErro });
+const aoBanir = criarManipuladorBan({ configuracao, registrarErro });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {
   cliente.on(evento, (...argumentos) => {
@@ -88,7 +90,8 @@ observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
 observarEvento(Events.MessageCreate, aoReceberComando);
 observarEvento(Events.InteractionCreate, async interacao => {
-  if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
+  if (interacao.isChatInputCommand() && interacao.commandName === 'ban') await aoBanir(interacao);
+  else if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
   else await instagram.aoInteragir(interacao);
 });
 observarEvento(Events.MessageDelete, instagram.aoExcluirMensagem);
@@ -108,6 +111,7 @@ cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
 cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
+    await registrarComandoBan(cliente, configuracao);
     await instagram.preparar(cliente);
     console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático e logs ativos.`);
     console.log(`Canal de logs de limpeza: ${configuracao.idsCanaisLogs.limpeza}`);

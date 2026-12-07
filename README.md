@@ -10,6 +10,7 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Registra ativação/desativação do microfone e dos ouvidos, pelo usuário ou pela moderação.
 - Registra aplicação, alteração e remoção manual de castigos (timeout).
 - Registra bans, remoções de bans e expulsões, com responsável e motivo quando disponíveis.
+- `/ban usuario:@membro motivo:...` bane um membro, respeitando permissões e hierarquia de cargos.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
@@ -75,6 +76,14 @@ Ao iniciar, o terminal mostra `Canal de logs de limpeza: ...` com o destino efet
 Uma troca de call gera dois registros: saída do canal anterior e entrada no novo, com os canais de origem e destino. Se `ID_CANAL_ENTRADA_CALL` ou `ID_CANAL_SAIDA_CALL` estiver vazio, essa categoria usa `ID_CANAL_VOZ` e, na ausência dele, `ID_CANAL_LOGS`. Ao atualizar uma hospedagem, adicione as duas novas variáveis ao ambiente dela e reinicie o bot; o `.env` local não é enviado ao GitHub.
 
 As variáveis de ambiente agora usam nomes em português. Ao atualizar uma instalação anterior, renomeie as chaves do `.env` conforme o `.env.example`, preservando os valores do token e dos IDs. Os nomes antigos em inglês não são mais utilizados.
+
+## Banir um membro
+
+Use **`/ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). O comando é registrado ao iniciar, junto de `/ig`, e a confirmação é privada.
+
+Quem usa o comando e o bot precisam da permissão **Banir Membros**. O alvo precisa estar abaixo do cargo mais alto de ambos; o dono do servidor pode ignorar a própria hierarquia, mas a do bot continua valendo. Não permite banir a si mesmo, o dono ou o próprio bot. O comando só aceita membros do servidor configurado e preserva suas mensagens anteriores.
+
+O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os demais bans. O bot aparece como executor e o motivo inclui o ID de quem usou `/ban`, além do motivo informado. Não é gerado um segundo log pelo comando.
 
 ## Limpar as próprias mensagens
 
