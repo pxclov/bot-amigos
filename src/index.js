@@ -1,5 +1,6 @@
-import { ChannelType, Client, EmbedBuilder, Events, GatewayIntentBits, Partials, PermissionFlagsBits } from 'discord.js';
-import { lerConfiguracao } from './config.js';
+import { Client, EmbedBuilder, Events, GatewayIntentBits, Partials, PermissionFlagsBits } from 'discord.js';
+import { lerConfiguracao, VARIAVEIS_CANAIS_LOGS } from './config.js';
+import { obterCanalTexto, validarCanais } from './canais.js';
 import { criarManipuladores } from './events.js';
 import { criarManipuladorComandos } from './comandos.js';
 import { criarControleBloqueios } from './bloqueios.js';
@@ -37,16 +38,10 @@ const cliente = new Client({
   allowedMentions: { parse: [] },
 });
 
-async function obterCanalLogs(idCanal) {
-  const canal = await cliente.channels.fetch(idCanal);
-  if (!canal || canal.guildId !== configuracao.idServidor || canal.type !== ChannelType.GuildText) {
-    throw new Error(`O canal de logs ${idCanal} deve ser um canal de texto do servidor configurado.`);
-  }
-  return canal;
-}
-
 async function enviarLog(dados, categoria = 'moderacao') {
-  const canal = await obterCanalLogs(configuracao.idsCanaisLogs[categoria]);
+  const idCanal = configuracao.idsCanaisLogs[categoria];
+  if (!idCanal) return;
+  const canal = await obterCanalTexto(cliente, configuracao.idServidor, idCanal, VARIAVEIS_CANAIS_LOGS[categoria]);
   await canal.send({
     embeds: [new EmbedBuilder(dados).setTimestamp().setFooter({ text: 'Logs do servidor' })],
     allowedMentions: { parse: [] },
@@ -61,21 +56,7 @@ async function validarServidor() {
   if (!membroBot.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('O bot precisa de Gerenciar Cargos.');
   if (!cargo.editable) throw new Error('Coloque o cargo do bot acima do cargo Membro na lista de cargos.');
   if (!membroBot.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
-  for (const idCanal of new Set(Object.values(configuracao.idsCanaisLogs))) {
-    const canal = await obterCanalLogs(idCanal);
-    const permissoes = canal.permissionsFor(membroBot);
-    for (const permissao of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
-      if (!permissoes?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal ${idCanal}: ${permissao}.`);
-    }
-  }
-  if (configuracao.idCanalInstagram) {
-    if (!await servidor.roles.fetch(configuracao.idCargoInstagram)) throw new Error('ID_CARGO_INSTAGRAM não existe neste servidor.');
-    const canal = await obterCanalLogs(configuracao.idCanalInstagram);
-    const permissoes = canal.permissionsFor(membroBot);
-    for (const permissao of ['ViewChannel', 'SendMessages', 'AttachFiles', 'EmbedLinks', 'ReadMessageHistory']) {
-      if (!permissoes?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal Instagram: ${permissao}.`);
-    }
-  }
+  await validarCanais({ cliente, servidor, membroBot, configuracao, registrarErro });
 }
 
 const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErro });
@@ -127,12 +108,20 @@ cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
     await registrarComandoBan(cliente, configuracao);
-    await instagram.preparar(cliente);
-    await ovocoins.iniciar(cliente);
-    console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático e logs ativos.`);
-    console.log(`Canal de logs de limpeza: ${configuracao.idsCanaisLogs.limpeza}`);
+    try { await instagram.preparar(cliente); }
+    catch (erro) {
+      configuracao.idCanalInstagram = null;
+      registrarErro('Instagram indisponível nesta execução', erro);
+    }
+    try { await ovocoins.iniciar(cliente); }
+    catch (erro) { ovocoins.parar(); registrarErro('Ovocoins indisponíveis nesta execução', erro); }
+    console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático ativo; logs conforme a configuração.`);
+    console.log(`Logs de limpeza: ${configuracao.idsCanaisLogs.limpeza ?? 'desativados'}`);
+    console.log(`Logs de mute: ${configuracao.idsCanaisLogs.voz ?? 'desativados'}`);
+    if (!configuracao.idCanalInstagram) console.log('Instagram desativado.');
     if (configuracao.idCanalInstagram) console.log(`Canal Instagram: ${configuracao.idCanalInstagram}`);
-    await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Cargo automático e logs de membros, voz e moderação ativos.' });
+    await enviarLog({ title: 'Bot online', color: 0x57f287, description: 'Bot iniciado. Os recursos disponíveis seguem a configuração do servidor.' })
+      .catch(erro => registrarErro('Falha ao enviar aviso de bot online', erro));
   } catch (erro) {
     registrarErro('Falha na configuração do servidor', erro);
     ovocoins.parar();

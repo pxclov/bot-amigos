@@ -41,10 +41,10 @@ testar('configuração exige token e IDs numéricos válidos', () => {
   verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223' }).idCanalBaus, '1579309049588219905');
   verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_BAUS: '123456789012345679' }).idCanalBaus, '123456789012345679');
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_BAUS: 'inválido' }), /ID_CANAL_BAUS/);
-  verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223' }).idCargoInstagram, '1577979049274380378');
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223', ATIVAR_INSTAGRAM: 'true' }).idCargoInstagram, '1577979049274380378');
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: '123456789012345679' }), /ID_CARGO_INSTAGRAM/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: '123456789012345679', ID_CARGO_INSTAGRAM: 'inválido' }), /ID_CARGO_INSTAGRAM/);
-  verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223' }).idCanalInstagram, '1577976880731259021');
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223', ATIVAR_INSTAGRAM: 'true' }).idCanalInstagram, '1577976880731259021');
   verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: '123456789012345679', ID_CARGO_INSTAGRAM: '1577979049274380378' }).idCanalInstagram, '123456789012345679');
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: 'inválido' }), /ID_CANAL_INSTAGRAM/);
 });
@@ -88,10 +88,10 @@ testar('configuração antiga usa o canal de voz para entrada e saída de call',
   verificar.equal(canais.saidaCall, ambiente.ID_CANAL_VOZ);
 });
 
-testar('sem variável na hospedagem, limpeza usa o canal definido para o servidor e nunca o de ban', () => {
+testar('limpeza explicitamente reativada mantém destino próprio, sem usar o canal de ban', () => {
   const ambiente = { TOKEN_DISCORD: 'token', ID_SERVIDOR: '1555405459920392223',
     ID_CARGO_MEMBRO: configuracao.idCargoMembro, ID_CANAL_LOGS: '523456789012345678',
-    ID_CANAL_MODERACAO: '1577923321138384937' };
+    ID_CANAL_MODERACAO: '1577923321138384937', ATIVAR_LOGS_LIMPEZA: 'true' };
   for (const valor of [undefined, '', '   ']) {
     const canais = lerConfiguracao({ ...ambiente, ID_CANAL_LIMPEZA: valor }).idsCanaisLogs;
     verificar.equal(canais.limpeza, '1577933695937945772');

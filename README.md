@@ -17,6 +17,14 @@ Bot de Discord em Node.js com mensagens de log em português.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
 - Publica fotos, GIFs e vídeos pelo comando `/ig`, restrito ao cargo configurado, em cards rosas com curtidas, favoritos privados e configuração pelo autor.
 
+## Recursos desativados neste servidor
+
+Por decisão do dono, **Instagram**, **logs de mute** e **logs de limpeza** estão desativados no servidor `1555405459920392223`. Seus canais antigos e o cargo `ig` foram removidos. Isso já vale por padrão no código, mesmo que a hospedagem ainda tenha os IDs antigos.
+
+As opções `ATIVAR_INSTAGRAM`, `ATIVAR_LOGS_VOZ` e `ATIVAR_LOGS_LIMPEZA` aceitam `true` ou `false`. Para reativar um recurso, defina `true` e configure os IDs dos novos canais/cargo. Em outros servidores, o padrão dessas opções é `true`. Os comandos `cl`, `tomalerda` e `eliefi` continuam funcionando sem registrar a limpeza; logs de entrada/saída de call, `/ban`, baús e ovocoins permanecem habilitados.
+
+Um canal de log inexistente ou sem permissões agora desativa somente aquela categoria durante a execução, sem redirecionar registros para outro canal. Falhas no Instagram ou nas ovocoins também não derrubam os demais recursos. O terminal identifica a variável e o ID problemáticos. Corrija a configuração e reinicie para reativar o recurso.
+
 ## Configuração
 
 1. Instale o **Node.js 22.12 ou superior**.
@@ -70,9 +78,9 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
 
-No servidor `1555405459920392223`, os avisos de limpeza usam por padrão o canal `1577933695937945772`, mesmo quando `ID_CANAL_LIMPEZA` não está preenchido na hospedagem. Essa variável permite substituir o destino explicitamente. Em outros servidores, ela é obrigatória. Os avisos de limpeza não usam o canal de moderação ou o canal geral como alternativa.
+Os logs de limpeza estão desativados neste servidor. Para reativá-los, use `ATIVAR_LOGS_LIMPEZA=true` e informe um canal existente em `ID_CANAL_LIMPEZA`; o canal antigo foi excluído. Os avisos de limpeza nunca usam o canal de moderação ou o canal geral como alternativa.
 
-Ao iniciar, o terminal mostra `Canal de logs de limpeza: ...` com o destino efetivo. Se mostrar um ID diferente de `1577933695937945772` neste servidor, corrija `ID_CANAL_LIMPEZA` no painel da hospedagem e reinicie. Variáveis definidas pelo painel têm prioridade sobre o `.env`.
+O terminal mostra `Logs de limpeza: desativados` quando a categoria está desligada. Variáveis definidas pelo painel da hospedagem têm prioridade sobre o `.env`.
 
 Uma troca de call gera dois registros: saída do canal anterior e entrada no novo, com os canais de origem e destino. Se `ID_CANAL_ENTRADA_CALL` ou `ID_CANAL_SAIDA_CALL` estiver vazio, essa categoria usa `ID_CANAL_VOZ` e, na ausência dele, `ID_CANAL_LOGS`. Ao atualizar uma hospedagem, adicione as duas novas variáveis ao ambiente dela e reinicie o bot; o `.env` local não é enviado ao GitHub.
 
@@ -123,7 +131,7 @@ Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recar
 
 ## Instagram do servidor
 
-O canal `・ig` (`1577976880731259021`) é o padrão para o servidor `1555405459920392223`. `ID_CANAL_INSTAGRAM` permite escolher outro canal. O cargo autorizado padrão é `1577979049274380378`, configurável em `ID_CARGO_INSTAGRAM`. Em outros servidores, preencha as duas variáveis para ativar o recurso.
+O Instagram está desativado neste servidor. O antigo canal `1577976880731259021` e o cargo `1577979049274380378` foram excluídos; para reativar, defina `ATIVAR_INSTAGRAM=true` e informe os novos IDs. `ID_CANAL_INSTAGRAM` permite escolher outro canal. Configure o novo cargo autorizado em `ID_CARGO_INSTAGRAM`. Em outros servidores, preencha as duas variáveis para ativar o recurso.
 
 Para publicar, use **`/ig midia:<arquivo> legenda:<texto>`** no canal de comandos (ou em outro canal do servidor que permita comandos). A publicação vai sempre para o canal de Instagram; a confirmação fica privada no canal de origem. Somente membros com o cargo autorizado podem publicar, mesmo que sejam administradores. O bot consulta o cargo atual no Discord a cada publicação. `midia` é obrigatória; `legenda` é opcional e tem até 2.000 caracteres. Para uma galeria, adicione as opções `midia2` até `midia10`. Mensagens comuns com anexos não são mais convertidas automaticamente. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
 

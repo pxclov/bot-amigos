@@ -62,14 +62,15 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
 
   return {
     async preparar(cliente) {
-      if (!configuracao.idCanalInstagram) return;
       await registrarComandoInstagram(cliente, configuracao);
+      if (!configuracao.idCanalInstagram) return;
       try { icones = await prepararIconesInstagram(cliente); }
       catch (erro) { registrarErro('Não foi possível preparar os ícones do Instagram; usando emojis padrão', erro); }
     },
 
     async aoPublicar(interacao) {
       if (!interacao.isChatInputCommand?.() || interacao.commandName !== 'ig') return;
+      if (!configuracao.idCanalInstagram) { await responder(interacao, 'O Instagram está desativado neste servidor.'); return; }
       if (!configuracao.idCanalInstagram || interacao.guildId !== configuracao.idServidor || !interacao.guild) {
         await responder(interacao, 'O /ig só está disponível no servidor configurado.');
         return;
@@ -146,6 +147,7 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
     async aoInteragir(interacao) {
       if (interacao.guildId !== configuracao.idServidor || !interacao.customId?.startsWith('ig:')) return;
       if (!interacao.isButton() && !interacao.isModalSubmit()) return;
+      if (!configuracao.idCanalInstagram) { await responder(interacao, 'O Instagram está desativado neste servidor.'); return; }
       const [, acao, id] = interacao.customId.split(':');
       try {
         if (acao === 'favoritos' && interacao.isButton()) {

@@ -1,4 +1,5 @@
-import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { obterCanalTexto } from './canais.js';
 import { HORA_MS, PRECO_CARGO } from './ovocoins-dados.js';
 import { criarTempoOvocoins } from './ovocoins-voz.js';
 import { criarBausOvocoins } from './ovocoins-baus.js';
@@ -21,9 +22,8 @@ export function criarOvocoins({ dados, configuracao, registrarErro }) {
     async iniciar(cliente) {
       if (!configuracao.idCanalBaus || iniciado) return;
       servidor = await cliente.guilds.fetch(configuracao.idServidor);
-      const canal = await cliente.channels.fetch(configuracao.idCanalBaus);
+      const canal = await obterCanalTexto(cliente, configuracao.idServidor, configuracao.idCanalBaus, 'ID_CANAL_BAUS');
       const bot = await servidor.members.fetchMe();
-      if (!canal || canal.guildId !== servidor.id || canal.type !== ChannelType.GuildText) throw new Error('ID_CANAL_BAUS deve apontar para um canal de texto do servidor.');
       for (const permissao of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
         if (!canal.permissionsFor(bot)?.has(PermissionFlagsBits[permissao])) throw new Error(`Permissão ausente no canal de baús: ${permissao}`);
       }
