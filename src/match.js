@@ -1,5 +1,20 @@
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import opentype from 'opentype.js';
+
+const exigir = createRequire(import.meta.url);
+const arquivoFonte = readFileSync(exigir.resolve('@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff'));
+const fonte = opentype.parse(arquivoFonte.buffer.slice(arquivoFonte.byteOffset, arquivoFonte.byteOffset + arquivoFonte.byteLength));
+
+export function textoMatch(texto, x, y, tamanho, cor = '#fff', larguraMaxima = 700) {
+  const largura = fonte.getAdvanceWidth(texto, tamanho);
+  const ajustado = largura > larguraMaxima ? tamanho * larguraMaxima / largura : tamanho;
+  const caminho = fonte.getPath(texto, x - fonte.getAdvanceWidth(texto, ajustado) / 2, y, ajustado);
+  caminho.fill = cor;
+  return caminho.toSVG(2);
+}
 import { AttachmentBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 export function criarComandoMatch() {
@@ -25,9 +40,6 @@ export function fraseMatch(porcentagem) {
   return 'Hoje o cupido resolveu tirar uma folga!';
 }
 
-const escapar = texto => String(texto).replace(/[&<>"']/g, caractere => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[caractere]);
-const nomeCurto = nome => [...String(nome)].slice(0, 20).join('');
-
 export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimeiro, avatarSegundo, porcentagem }) {
   if (!Number.isInteger(porcentagem) || porcentagem < 0 || porcentagem > 100) throw new Error('Porcentagem inválida');
   const circulo = Buffer.from('<svg width="190" height="190"><circle cx="95" cy="95" r="95" fill="white"/></svg>');
@@ -42,15 +54,15 @@ export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimei
     <linearGradient id="rosa"><stop stop-color="#ff4d9d"/><stop offset="1" stop-color="#ff94c8"/></linearGradient></defs>
     <rect width="800" height="440" rx="30" fill="url(#fundo)"/>
     <circle cx="750" cy="10" r="160" fill="#aa61c4" opacity=".12"/><circle cx="0" cy="410" r="160" fill="#ff72b6" opacity=".1"/>
-    <text x="400" y="48" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="bold" fill="#fff">SERÁ QUE DÁ MATCH?</text>
+    ${textoMatch('SERÁ QUE DÁ MATCH?', 400, 48, 26)}
     <circle cx="200" cy="173" r="101" fill="#f8d9ff"/><circle cx="600" cy="173" r="101" fill="#f8d9ff"/>
     <path d="M400 216 C376 196 347 177 347 152 C347 120 383 112 400 140 C417 112 453 120 453 152 C453 177 424 196 400 216Z" fill="url(#rosa)"/>
-    <text x="200" y="301" text-anchor="middle" font-family="sans-serif" font-size="21" fill="#fff">${escapar(nomeCurto(nomePrimeiro))}</text>
-    <text x="600" y="301" text-anchor="middle" font-family="sans-serif" font-size="21" fill="#fff">${escapar(nomeCurto(nomeSegundo))}</text>
+    ${textoMatch(String(nomePrimeiro), 200, 301, 21, '#fff', 300)}
+    ${textoMatch(String(nomeSegundo), 600, 301, 21, '#fff', 300)}
     <rect x="90" y="325" width="620" height="51" rx="25" fill="#241130" stroke="#e6c4ff" stroke-width="2"/>
     ${porcentagem ? `<rect x="94" y="329" width="${612 * porcentagem / 100}" height="43" rx="${Math.min(21, 306 * porcentagem / 100)}" fill="url(#rosa)"/>` : ''}
-    <text x="400" y="361" text-anchor="middle" font-family="sans-serif" font-size="29" font-weight="bold" fill="#fff" stroke="#241130" stroke-width=".7">${porcentagem}%</text>
-    <text x="400" y="412" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#ddc4ed">Só por diversão • O resultado muda a cada dia</text>
+    ${textoMatch(`${porcentagem}%`, 400, 361, 29, '#fff')}
+    ${textoMatch('Só por diversão • O resultado muda a cada dia', 400, 412, 15, '#ddc4ed')}
   </svg>`);
   return sharp(fundo).composite([{ input: primeiro, left: 105, top: 78 }, { input: segundo, left: 505, top: 78 }]).png().toBuffer();
 }
@@ -84,8 +96,8 @@ export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar
       await interacao.deferReply();
       const porcentagem = calcularMatch(interacao.guildId, primeiro.id, segundo.id);
       const [avatarPrimeiro, avatarSegundo] = await Promise.all([obterAvatar(primeiro), obterAvatar(segundo)]);
-      const imagem = await gerarImagem({ nomePrimeiro: primeiro.globalName ?? primeiro.username,
-        nomeSegundo: segundo.globalName ?? segundo.username, avatarPrimeiro, avatarSegundo, porcentagem });
+      const imagem = await gerarImagem({ nomePrimeiro: primeiro.username,
+        nomeSegundo: segundo.username, avatarPrimeiro, avatarSegundo, porcentagem });
       await interacao.editReply({ content: `💘 <@${primeiro.id}> + <@${segundo.id}> — **${porcentagem}%**\n${fraseMatch(porcentagem)}`,
         files: [new AttachmentBuilder(imagem, { name: 'match.png', description: `Medidor de match: ${porcentagem}% — só por diversão.` })], allowedMentions: { parse: [] } });
     } catch (erro) {
