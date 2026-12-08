@@ -190,3 +190,18 @@ Use /falar canal:#canal mensagem:texto. Somente o usuário 1338565354267607182 p
 ## Match
 
 Use `/match usuario:@pessoa` para combinar você com outra pessoa. O bot envia uma imagem com avatares, coração e medidor de 0 a 100%. É uma brincadeira: o resultado é fixo por casal, servidor e dia de São Paulo. Auto-match e bots não são aceitos. O bot precisa de Enviar Mensagens e Anexar Arquivos no canal. Execute npm install ao atualizar para instalar sharp, usado na geração das imagens.
+
+## Backup seletivo de canais
+
+Somente administradores podem usar `/backup` e `/recuperar`.
+
+- `/backup canal:#canal guardar:true`: salva texto, voz ou categoria e acompanha atualizações enquanto o bot estiver online. Selecionar uma categoria salva somente ela, não seleciona automaticamente seus filhos.
+- `/backup canal:#canal guardar:false`: remove o backup e deixa de acompanhar.
+- `/backup`: lista todos os registros; `pagina:2` mostra a próxima página.
+- `/backup id:ID guardar:false`: apaga o backup de um canal que já não existe.
+- `/recuperar`: lista canais apagados com backup; aceita `pagina`.
+- `/recuperar id:ID`: recria o escolhido, com novo ID. Não recupera mensagens, arquivos, convites, threads ou configurações externas de bots. Fóruns, anúncios e palcos não são suportados nesta versão.
+
+Nome, tópico, posição, categoria, permissões explícitas e configurações básicas de texto/voz são salvos. A categoria precisa existir ou ter sido recuperada antes dos filhos. Cargos excluídos usados nas permissões bloqueiam a restauração; o bot não remove restrições para prosseguir. O bot precisa de Gerenciar Canais e Gerenciar Cargos. Atualize as referências aos IDs antigos após recuperar.
+
+Preserve `dados/backup-ID_DO_SERVIDOR.json` na hospedagem e mantenha uma só instância do bot. Canais que nunca tiveram backup ativado não podem ser reconstruídos por este recurso. Alterações feitas enquanto o bot estava offline só são sincronizadas se o canal ainda existir ao reconectar/iniciar. Um timeout ou erro de gravação durante a criação pode deixar o registro pendente: a moderação deve conferir o novo canal e revisar o registro antes de liberar outra tentativa, evitando duplicações. Nenhum canal é recriado automaticamente.

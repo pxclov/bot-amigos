@@ -12,13 +12,16 @@ import { criarDadosOvocoins } from './ovocoins-dados.js';
 import { criarOvocoins } from './ovocoins.js';
 import { criarManipuladorFalar, registrarComandoFalar } from './falar.js';
 import { criarManipuladorMatch, registrarComandoMatch } from './match.js';
+import { criarBackup, criarDadosBackup } from './backup.js';
 
 let configuracao;
 let bloqueios;
 let dadosInstagram;
 let dadosOvocoins;
+let dadosBackup;
 try {
   configuracao = lerConfiguracao();
+  dadosBackup = criarDadosBackup({ caminho: resolve(`dados/backup-${configuracao.idServidor}.json`) });
   bloqueios = criarControleBloqueios({ caminho: resolve('dados/bloqueios-limpeza.json') });
   dadosInstagram = criarDadosInstagram({ caminho: resolve('dados/instagram.json') });
   dadosOvocoins = criarDadosOvocoins({ caminho: resolve(`dados/ovocoins-${configuracao.idServidor}.json`) });
@@ -65,6 +68,7 @@ const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErr
 const instagram = criarInstagram({ configuracao, dados: dadosInstagram, registrarErro });
 const aoBanir = criarManipuladorBan({ configuracao, registrarErro });
 const aoFalar = criarManipuladorFalar({ configuracao, registrarErro });
+const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
 const ovocoins = criarOvocoins({ dados: dadosOvocoins, configuracao, registrarErro });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
@@ -83,6 +87,7 @@ observarEvento(Events.VoiceStateUpdate, ovocoins.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
 observarEvento(Events.MessageCreate, aoReceberComando);
 observarEvento(Events.InteractionCreate, async interacao => {
+  if (await backup.aoInteragir(interacao)) return;
   if (await ovocoins.aoInteragir(interacao)) return;
   if (interacao.isChatInputCommand() && interacao.commandName === 'match') { await aoMatch(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'falar') { await aoFalar(interacao); return; }
@@ -100,6 +105,8 @@ async function aoExcluirCanal(canal) {
     await instagram.aoExcluirCanal(canal);
   }
 }
+observarEvento(Events.ChannelUpdate, (_, canal) => backup.atualizar(canal));
+observarEvento(Events.ChannelDelete, canal => backup.atualizar(canal));
 observarEvento(Events.ChannelDelete, aoExcluirCanal);
 observarEvento(Events.ThreadDelete, aoExcluirCanal);
 cliente.on(Events.Error, erro => registrarErro('Discord', erro));
@@ -116,6 +123,7 @@ cliente.once(Events.ClientReady, async () => {
     await registrarComandoBan(cliente, configuracao);
     await registrarComandoFalar(cliente, configuracao);
     await registrarComandoMatch(cliente, configuracao);
+    await backup.preparar(cliente);
     try { await instagram.preparar(cliente); }
     catch (erro) {
       configuracao.idCanalInstagram = null;
