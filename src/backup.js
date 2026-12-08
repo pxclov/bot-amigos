@@ -5,7 +5,10 @@ import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, es
 const TIPOS = [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildCategory];
 
 export function criarComandosBackup() {
-  return [new SlashCommandBuilder().setName('backup').setDescription('Escolher canais para guardar ou listar os backups')
+  return [new SlashCommandBuilder().setName('backupgeral').setDescription('Guardar uma categoria e seus canais de texto e voz')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addStringOption(opcao => opcao.setName('categoria_id').setDescription('ID da categoria do servidor').setRequired(true).setMinLength(17).setMaxLength(20)),
+  new SlashCommandBuilder().setName('backup').setDescription('Escolher canais para guardar ou listar os backups')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addChannelOption(opcao => opcao.setName('canal').setDescription('Canal para guardar ou deixar de guardar').addChannelTypes(...TIPOS))
     .addBooleanOption(opcao => opcao.setName('guardar').setDescription('Sim: salvar e acompanhar. Não: apagar o backup.'))
@@ -41,6 +44,7 @@ export function criarDadosBackup({ caminho } = {}) {
     listar: () => structuredClone(Object.values(registros)),
     obter: id => registros[id] ? structuredClone(registros[id]) : null,
     salvar: registro => gravar({ ...registros, [registro.id]: structuredClone(registro) }),
+    salvarVarios(novos) { gravar({ ...registros, ...Object.fromEntries(novos.map(registro => [registro.id, structuredClone(registro)])) }); },
     remover(id) { const proximos = { ...registros }; delete proximos[id]; gravar(proximos); },
   };
 }
@@ -75,7 +79,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
       }
     },
     async aoInteragir(interacao) {
-      if (!interacao.isChatInputCommand() || !['backup', 'recuperar'].includes(interacao.commandName)) return false;
+      if (!interacao.isChatInputCommand() || !['backup', 'backupgeral', 'recuperar'].includes(interacao.commandName)) return false;
       const responder = content => interacao.editReply({ content, allowedMentions: { parse: [] } });
       let chave;
       try {
@@ -89,6 +93,41 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
         if (!autor.permissions.has(PermissionFlagsBits.Administrator)) { await responder('Somente administradores podem gerenciar backups.'); return true; }
         const id = interacao.options.getString('id');
         const canais = await servidor.channels.fetch();
+        if (interacao.commandName === 'backupgeral') {
+          const idCategoria = interacao.options.getString('categoria_id', true).trim();
+          const categoria = canais.get(idCategoria);
+          if (!/^\d{17,20}$/.test(idCategoria) || !categoria || categoria.guildId !== servidor.id || categoria.type !== ChannelType.GuildCategory) {
+            await responder('Informe o ID de uma categoria existente neste servidor.'); return true;
+          }
+          if (ocupados.has(idCategoria) || mensagens?.ocupado(idCategoria) || dados.obter(idCategoria)?.pendente) {
+            await responder('A categoria tem uma recuperação em andamento ou pendente. Resolva isso antes de iniciar o backup geral.'); return true;
+          }
+          const bot = await servidor.members.fetchMe({ force: true });
+          if (!categoria.permissionsFor(bot)?.has(PermissionFlagsBits.ViewChannel)) {
+            await responder('O bot precisa de Ver Canal na categoria.'); return true;
+          }
+          const selecionados = [], ignorados = [];
+          for (const canal of canais.values()) {
+            if (!canal || canal.parentId !== idCategoria || canal.guildId !== servidor.id) continue;
+            let motivo;
+            if (![ChannelType.GuildText, ChannelType.GuildVoice].includes(canal.type)) motivo = 'tipo não suportado';
+            else if (ocupados.has(canal.id) || mensagens?.ocupado(canal.id) || dados.obter(canal.id)?.pendente) motivo = 'recuperação pendente';
+            else if (!canal.permissionsFor(bot)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])) motivo = 'sem acesso ao histórico';
+            if (motivo) ignorados.push(`${canal.id}: ${motivo}`);
+            else selecionados.push(canal);
+          }
+          dados.salvarVarios([copiarCanal(categoria), ...selecionados.map(copiarCanal)]);
+          const detalhes = ignorados.length ? `\nNão incluídos (${ignorados.length}):\n${ignorados.slice(0, 15).join('\n')}${ignorados.length > 15 ? '\nOutros canais também não foram incluídos; confira as permissões e os tipos.' : ''}` : '';
+          await responder(`Backup da categoria <#${idCategoria}> ativado, com **${selecionados.length} canais**. O histórico e os anexos serão copiados em segundo plano. Consulte /backup para acompanhar.${detalhes}\nCanais criados ou movidos para a categoria depois precisam de uma nova execução do comando.`);
+          // Copia um canal de cada vez para não baixar dezenas de históricos simultaneamente.
+          if (mensagens) void (async () => {
+            for (const canal of selecionados) {
+              try { await mensagens.capturar(canal); }
+              catch (erro) { registrarErro(`Falha no histórico do canal ${canal.id}`, erro); }
+            }
+          })();
+          return true;
+        }
         if (interacao.commandName === 'backup') {
           const escolhido = interacao.options.getChannel('canal');
           const guardar = interacao.options.getBoolean('guardar');

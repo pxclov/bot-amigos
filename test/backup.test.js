@@ -22,3 +22,13 @@ testar('backup persiste após reiniciar e não ignora arquivo corrompido',async 
  contexto.after(()=>{verificar.equal(path.dirname(path.resolve(pasta)),path.resolve(os.tmpdir()));verificar.ok(path.basename(pasta).startsWith('bot-backup-'));fs.rmSync(pasta,{recursive:true});});
  const caminho=path.join(pasta,'dados.json');const dados=criarDadosBackup({caminho});const c=cenario();dados.salvar(copiarCanal(c.canal));verificar.equal(criarDadosBackup({caminho}).obter('10').permissoes[0].deny,'1024');fs.writeFileSync(caminho,'inválido');verificar.throws(()=>criarDadosBackup({caminho}),/Falha ao carregar/);
 });
+testar('backupgeral guarda a categoria e seus canais, sem incluir outra categoria ou canais inacessíveis',async()=>{
+ const c=cenario();const id='123456789012345678';const categoria={...c.canal,id,type:ChannelType.GuildCategory,parentId:null,permissionsFor:()=>({has:()=>true})};
+ c.canal.parentId=id;c.canal.permissionsFor=()=>({has:()=>true});c.canais.set(id,categoria);
+ c.canais.set('11',{...c.canal,id:'11',type:ChannelType.GuildVoice});c.canais.set('12',{...c.canal,id:'12',parentId:'outra'});c.canais.set('13',{...c.canal,id:'13',permissionsFor:()=>({has:()=>false})});c.canais.set('14',{...c.canal,id:'14',type:ChannelType.GuildForum});
+ c.evento.commandName='backupgeral';c.opcoes.categoria_id=id;const capturados=[];const backup=criarBackup({dados:c.dados,configuracao:{idServidor:'s'},registrarErro:()=>{},mensagens:{ocupado:()=>false,capturar:async canal=>capturados.push(canal.id)}});
+ await backup.aoInteragir(c.evento);await Promise.resolve();verificar.deepEqual(c.dados.listar().map(r=>r.id).sort(),['10','11',id].sort());verificar.deepEqual(capturados,['10','11']);verificar.match(c.respostas.at(-1).content,/Não incluídos \(2\)/);
+});
+testar('backupgeral recusa ID inválido, canal comum e usuário sem administrador',async()=>{
+ for(const tipo of ['invalido','texto','admin']){const c=cenario();const id='123456789012345678';c.evento.commandName='backupgeral';c.opcoes.categoria_id=tipo==='invalido'?'abc':id;c.canais.set(id,{...c.canal,id,type:tipo==='texto'?ChannelType.GuildText:ChannelType.GuildCategory});if(tipo==='admin')c.semAdmin();await c.backup.aoInteragir(c.evento);verificar.equal(c.dados.listar().length,0);}
+});

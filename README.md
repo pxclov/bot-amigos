@@ -217,3 +217,9 @@ A pasta `dados/mensagens-ID_DO_SERVIDOR/` contém o texto, autor, data, referên
 O processo usa checkpoints para retomar com `/recuperar id:ID_ORIGINAL`, sem repetir envios confirmados. Se um envio teve resultado incerto (timeout ou queda antes de salvar a confirmação), a retomada bloqueia para revisão manual do checkpoint e do canal. A confirmação privada pode expirar em históricos muito longos; consulte os logs para o andamento. O canal recuperado herda o arquivo do histórico para permitir backups futuros.
 
 `guardar:false` remove o backup selecionado e seus arquivos locais, depois de interromper a captura. Cópias herdadas por canais recuperados são independentes. Mensagens ou arquivos apagados antes de serem copiados não podem ser recuperados. Não apague o canal original enquanto o resumo indicar cópia em andamento ou falhas.
+
+## Backup de categoria inteira
+
+Use `/backupgeral categoria_id:ID_DA_CATEGORIA`. Somente administradores podem executar. Salva a categoria e seleciona todos os seus canais atuais de texto e voz para guardar estrutura, mensagens e anexos. Históricos são copiados em segundo plano, um canal de cada vez; acompanhe com `/backup` e aguarde a conclusão antes de apagar canais. Canais sem acesso, de tipos não suportados ou com recuperação pendente são informados na resposta e não são incluídos nesta operação.
+
+Canais criados ou movidos para a categoria posteriormente exigem executar `/backupgeral` novamente. Outros backups existentes são preservados. Para excluir um canal da seleção, use `/backup canal:#canal guardar:false`; executar o backup geral novamente o seleciona de novo se ele continuar na categoria. A recuperação continua sendo feita por `/recuperar`, recuperando a categoria antes de seus filhos.
