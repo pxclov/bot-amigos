@@ -186,3 +186,7 @@ Os baús aleatórios foram desativados. Botões antigos não pagam moedas. Saldo
 
 Use /falar canal:#canal mensagem:texto. Somente o usuário 1338565354267607182 pode enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
 
+
+## Match
+
+Use `/match usuario:@pessoa` para combinar você com outra pessoa. O bot envia uma imagem com avatares, coração e medidor de 0 a 100%. É uma brincadeira: o resultado é fixo por casal, servidor e dia de São Paulo. Auto-match e bots não são aceitos. O bot precisa de Enviar Mensagens e Anexar Arquivos no canal. Execute npm install ao atualizar para instalar sharp, usado na geração das imagens.

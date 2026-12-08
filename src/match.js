@@ -1,0 +1,99 @@
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { AttachmentBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
+
+export function criarComandoMatch() {
+  return new SlashCommandBuilder().setName('match').setDescription('Veja o match entre você e outra pessoa, só por diversão!')
+    .addUserOption(opcao => opcao.setName('usuario').setDescription('Pessoa para combinar com você').setRequired(true));
+}
+
+export async function registrarComandoMatch(cliente, configuracao) {
+  const servidor = await cliente.guilds.fetch(configuracao.idServidor);
+  await servidor.commands.create(criarComandoMatch().toJSON());
+}
+
+export function calcularMatch(idServidor, primeiro, segundo, data = new Date()) {
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(data);
+  return createHash('sha256').update([idServidor, ...[primeiro, segundo].sort(), dia].join(':')).digest().readUInt32BE(0) % 101;
+}
+
+export function fraseMatch(porcentagem) {
+  if (porcentagem >= 90) return 'Pode chamar o cupido: esse casal promete!';
+  if (porcentagem >= 70) return 'Tem química no ar! Quem vai dar o primeiro passo?';
+  if (porcentagem >= 40) return 'Uma conversa boa e esse match pode subir!';
+  if (porcentagem >= 15) return 'O cupido ainda está tentando acertar a flecha...';
+  return 'Hoje o cupido resolveu tirar uma folga!';
+}
+
+const escapar = texto => String(texto).replace(/[&<>"']/g, caractere => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[caractere]);
+const nomeCurto = nome => [...String(nome)].slice(0, 20).join('');
+
+export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimeiro, avatarSegundo, porcentagem }) {
+  if (!Number.isInteger(porcentagem) || porcentagem < 0 || porcentagem > 100) throw new Error('Porcentagem inválida');
+  const circulo = Buffer.from('<svg width="190" height="190"><circle cx="95" cy="95" r="95" fill="white"/></svg>');
+  const avatar = async arquivo => {
+    const imagem = arquivo ? sharp(arquivo, { limitInputPixels: 4_000_000 }).resize(190, 190, { fit: 'cover' })
+      : sharp({ create: { width: 190, height: 190, channels: 4, background: '#a78bfa' } });
+    return imagem.composite([{ input: circulo, blend: 'dest-in' }]).png().toBuffer();
+  };
+  const [primeiro, segundo] = await Promise.all([avatar(avatarPrimeiro), avatar(avatarSegundo)]);
+  const fundo = Buffer.from(`<svg width="800" height="440" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="fundo" x2="1" y2="1"><stop stop-color="#23133f"/><stop offset="1" stop-color="#672f84"/></linearGradient>
+    <linearGradient id="rosa"><stop stop-color="#ff4d9d"/><stop offset="1" stop-color="#ff94c8"/></linearGradient></defs>
+    <rect width="800" height="440" rx="30" fill="url(#fundo)"/>
+    <circle cx="750" cy="10" r="160" fill="#aa61c4" opacity=".12"/><circle cx="0" cy="410" r="160" fill="#ff72b6" opacity=".1"/>
+    <text x="400" y="48" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="bold" fill="#fff">SERÁ QUE DÁ MATCH?</text>
+    <circle cx="200" cy="173" r="101" fill="#f8d9ff"/><circle cx="600" cy="173" r="101" fill="#f8d9ff"/>
+    <path d="M400 216 C376 196 347 177 347 152 C347 120 383 112 400 140 C417 112 453 120 453 152 C453 177 424 196 400 216Z" fill="url(#rosa)"/>
+    <text x="200" y="301" text-anchor="middle" font-family="sans-serif" font-size="21" fill="#fff">${escapar(nomeCurto(nomePrimeiro))}</text>
+    <text x="600" y="301" text-anchor="middle" font-family="sans-serif" font-size="21" fill="#fff">${escapar(nomeCurto(nomeSegundo))}</text>
+    <rect x="90" y="325" width="620" height="51" rx="25" fill="#241130" stroke="#e6c4ff" stroke-width="2"/>
+    ${porcentagem ? `<rect x="94" y="329" width="${612 * porcentagem / 100}" height="43" rx="${Math.min(21, 306 * porcentagem / 100)}" fill="url(#rosa)"/>` : ''}
+    <text x="400" y="361" text-anchor="middle" font-family="sans-serif" font-size="29" font-weight="bold" fill="#fff" stroke="#241130" stroke-width=".7">${porcentagem}%</text>
+    <text x="400" y="412" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#ddc4ed">Só por diversão • O resultado muda a cada dia</text>
+  </svg>`);
+  return sharp(fundo).composite([{ input: primeiro, left: 105, top: 78 }, { input: segundo, left: 505, top: 78 }]).png().toBuffer();
+}
+
+async function baixarAvatar(usuario) {
+  try {
+    const resposta = await fetch(usuario.displayAvatarURL({ extension: 'png', size: 256, forceStatic: true }), { signal: AbortSignal.timeout(5000) });
+    if (!resposta.ok) return null;
+    const arquivo = Buffer.from(await resposta.arrayBuffer());
+    return arquivo.length <= 2_000_000 ? arquivo : null;
+  } catch { return null; }
+}
+
+export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar = baixarAvatar, gerarImagem = criarImagemMatch }) {
+  const emAndamento = new Set();
+  return async function aoMatch(interacao) {
+    if (!interacao.isChatInputCommand() || interacao.commandName !== 'match') return;
+    if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
+      await interacao.reply({ content: 'Use /match no servidor configurado.', flags: MessageFlags.Ephemeral }); return;
+    }
+    const primeiro = interacao.user;
+    const segundo = interacao.options.getUser('usuario', true);
+    if (primeiro.id === segundo.id || segundo.bot) {
+      await interacao.reply({ content: 'Escolha outra pessoa para fazer o match, sem marcar um bot.', flags: MessageFlags.Ephemeral }); return;
+    }
+    if (emAndamento.has(primeiro.id)) {
+      await interacao.reply({ content: 'Aguarde seu match anterior terminar.', flags: MessageFlags.Ephemeral }); return;
+    }
+    emAndamento.add(primeiro.id);
+    try {
+      await interacao.deferReply();
+      const porcentagem = calcularMatch(interacao.guildId, primeiro.id, segundo.id);
+      const [avatarPrimeiro, avatarSegundo] = await Promise.all([obterAvatar(primeiro), obterAvatar(segundo)]);
+      const imagem = await gerarImagem({ nomePrimeiro: primeiro.globalName ?? primeiro.username,
+        nomeSegundo: segundo.globalName ?? segundo.username, avatarPrimeiro, avatarSegundo, porcentagem });
+      await interacao.editReply({ content: `💘 <@${primeiro.id}> + <@${segundo.id}> — **${porcentagem}%**\n${fraseMatch(porcentagem)}`,
+        files: [new AttachmentBuilder(imagem, { name: 'match.png', description: `Medidor de match: ${porcentagem}% — só por diversão.` })], allowedMentions: { parse: [] } });
+    } catch (erro) {
+      registrarErro('Falha no comando /match', erro);
+      try {
+        if (interacao.deferred) await interacao.editReply({ content: 'Não consegui gerar o match. Tente novamente em instantes.' });
+        else await interacao.reply({ content: 'Não consegui gerar o match.', flags: MessageFlags.Ephemeral });
+      } catch (falha) { registrarErro('Falha ao responder ao match', falha); }
+    } finally { emAndamento.delete(primeiro.id); }
+  };
+}

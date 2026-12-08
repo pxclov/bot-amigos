@@ -11,6 +11,7 @@ import { criarManipuladorBan, registrarComandoBan } from './ban.js';
 import { criarDadosOvocoins } from './ovocoins-dados.js';
 import { criarOvocoins } from './ovocoins.js';
 import { criarManipuladorFalar, registrarComandoFalar } from './falar.js';
+import { criarManipuladorMatch, registrarComandoMatch } from './match.js';
 
 let configuracao;
 let bloqueios;
@@ -64,6 +65,7 @@ const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErr
 const instagram = criarInstagram({ configuracao, dados: dadosInstagram, registrarErro });
 const aoBanir = criarManipuladorBan({ configuracao, registrarErro });
 const aoFalar = criarManipuladorFalar({ configuracao, registrarErro });
+const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
 const ovocoins = criarOvocoins({ dados: dadosOvocoins, configuracao, registrarErro });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {
@@ -82,6 +84,7 @@ observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAud
 observarEvento(Events.MessageCreate, aoReceberComando);
 observarEvento(Events.InteractionCreate, async interacao => {
   if (await ovocoins.aoInteragir(interacao)) return;
+  if (interacao.isChatInputCommand() && interacao.commandName === 'match') { await aoMatch(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'falar') { await aoFalar(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'ban') await aoBanir(interacao);
   else if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
@@ -112,6 +115,7 @@ cliente.once(Events.ClientReady, async () => {
     await validarServidor();
     await registrarComandoBan(cliente, configuracao);
     await registrarComandoFalar(cliente, configuracao);
+    await registrarComandoMatch(cliente, configuracao);
     try { await instagram.preparar(cliente); }
     catch (erro) {
       configuracao.idCanalInstagram = null;
