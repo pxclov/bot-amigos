@@ -13,6 +13,7 @@ import { criarOvocoins } from './ovocoins.js';
 import { criarManipuladorFalar, registrarComandoFalar } from './falar.js';
 import { criarManipuladorMatch, registrarComandoMatch } from './match.js';
 import { criarBackup, criarDadosBackup } from './backup.js';
+import { criarBackupMensagens } from './backup-mensagens.js';
 
 let configuracao;
 let bloqueios;
@@ -68,7 +69,9 @@ const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErr
 const instagram = criarInstagram({ configuracao, dados: dadosInstagram, registrarErro });
 const aoBanir = criarManipuladorBan({ configuracao, registrarErro });
 const aoFalar = criarManipuladorFalar({ configuracao, registrarErro });
-const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro });
+const mensagensBackup = criarBackupMensagens({ pasta: resolve(`dados/mensagens-${configuracao.idServidor}`), dados: dadosBackup,
+  idServidor: configuracao.idServidor, registrarErro });
+const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, mensagens: mensagensBackup });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
 const ovocoins = criarOvocoins({ dados: dadosOvocoins, configuracao, registrarErro });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
@@ -85,6 +88,8 @@ observarEvento(Events.GuildMemberRemove, membro => ovocoins.aoAtualizarVoz(null,
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.VoiceStateUpdate, ovocoins.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
+observarEvento(Events.MessageCreate, mensagensBackup.guardar);
+observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(mensagem));
 observarEvento(Events.MessageCreate, aoReceberComando);
 observarEvento(Events.InteractionCreate, async interacao => {
   if (await backup.aoInteragir(interacao)) return;

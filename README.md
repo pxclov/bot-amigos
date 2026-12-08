@@ -200,8 +200,20 @@ Somente administradores podem usar `/backup` e `/recuperar`.
 - `/backup`: lista todos os registros; `pagina:2` mostra a próxima página.
 - `/backup id:ID guardar:false`: apaga o backup de um canal que já não existe.
 - `/recuperar`: lista canais apagados com backup; aceita `pagina`.
-- `/recuperar id:ID`: recria o escolhido, com novo ID. Não recupera mensagens, arquivos, convites, threads ou configurações externas de bots. Fóruns, anúncios e palcos não são suportados nesta versão.
+- `/recuperar id:ID`: recria o escolhido, com novo ID. Republica as mensagens e os anexos arquivados como mensagens do bot. Não restaura os IDs originais, convites, threads ou configurações externas de bots. Fóruns, anúncios e palcos não são suportados nesta versão.
 
 Nome, tópico, posição, categoria, permissões explícitas e configurações básicas de texto/voz são salvos. A categoria precisa existir ou ter sido recuperada antes dos filhos. Cargos excluídos usados nas permissões bloqueiam a restauração; o bot não remove restrições para prosseguir. O bot precisa de Gerenciar Canais e Gerenciar Cargos. Atualize as referências aos IDs antigos após recuperar.
 
 Preserve `dados/backup-ID_DO_SERVIDOR.json` na hospedagem e mantenha uma só instância do bot. Canais que nunca tiveram backup ativado não podem ser reconstruídos por este recurso. Alterações feitas enquanto o bot estava offline só são sincronizadas se o canal ainda existir ao reconectar/iniciar. Um timeout ou erro de gravação durante a criação pode deixar o registro pendente: a moderação deve conferir o novo canal e revisar o registro antes de liberar outra tentativa, evitando duplicações. Nenhum canal é recriado automaticamente.
+
+## Mensagens e anexos no backup
+
+Os canais já selecionados passam a ter seu histórico acessível copiado quando esta versão iniciar. `/backup canal:#canal guardar:true` também inicia uma varredura do histórico em segundo plano. Novas mensagens e edições são salvas enquanto o bot estiver conectado; exclusões posteriores não apagam a cópia já guardada. O bot precisa de Ver Canal, Ler Histórico de Mensagens e Message Content Intent.
+
+A pasta `dados/mensagens-ID_DO_SERVIDOR/` contém o texto, autor, data, referências de respostas, JSON de embeds e os bytes de fotos, vídeos e demais arquivos anexados. Preserve toda a pasta `dados` em disco persistente, com espaço para o histórico. Não há limite total de armazenamento configurado. Downloads têm limite de 512 MiB por arquivo e prazo de 120 segundos; falhas são registradas e exibidas no resumo de `/backup`. Ativar novamente o backup tenta copiar os anexos faltantes enquanto as mensagens e arquivos ainda estiverem acessíveis.
+
+`/recuperar id:ID` recria o canal e republica o histórico em ordem, indicando autor e data original, sem pings. Textos longos são divididos; anexos são reenviados como arquivos em mensagens separadas. Embeds completos ficam no arquivo JSON, não são reconstruídos visualmente. Reações, figurinhas, threads e mídias externas incorporadas por links não são copiadas como arquivos. Arquivos maiores que o limite de upload informado pelo Discord ficam no disco e geram um aviso no canal; nunca são anunciados como reenviados.
+
+O processo usa checkpoints para retomar com `/recuperar id:ID_ORIGINAL`, sem repetir envios confirmados. Se um envio teve resultado incerto (timeout ou queda antes de salvar a confirmação), a retomada bloqueia para revisão manual do checkpoint e do canal. A confirmação privada pode expirar em históricos muito longos; consulte os logs para o andamento. O canal recuperado herda o arquivo do histórico para permitir backups futuros.
+
+`guardar:false` remove o backup selecionado e seus arquivos locais, depois de interromper a captura. Cópias herdadas por canais recuperados são independentes. Mensagens ou arquivos apagados antes de serem copiados não podem ser recuperados. Não apague o canal original enquanto o resumo indicar cópia em andamento ou falhas.
