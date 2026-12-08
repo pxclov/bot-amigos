@@ -46,7 +46,7 @@ export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimei
   const avatar = async arquivo => {
     const imagem = arquivo ? sharp(arquivo, { limitInputPixels: 4_000_000 }).resize(190, 190, { fit: 'cover' })
       : sharp({ create: { width: 190, height: 190, channels: 4, background: '#a78bfa' } });
-    return imagem.composite([{ input: circulo, blend: 'dest-in' }]).png().toBuffer();
+    return imagem.composite([{ input: circulo, blend: 'dest-in' }]).png().timeout({ seconds: 5 }).toBuffer();
   };
   const [primeiro, segundo] = await Promise.all([avatar(avatarPrimeiro), avatar(avatarSegundo)]);
   const fundo = Buffer.from(`<svg width="800" height="440" xmlns="http://www.w3.org/2000/svg">
@@ -64,19 +64,27 @@ export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimei
     ${textoMatch(`${porcentagem}%`, 400, 361, 29, '#fff')}
     ${textoMatch('Só por diversão • O resultado muda a cada dia', 400, 412, 15, '#ddc4ed')}
   </svg>`);
-  return sharp(fundo).composite([{ input: primeiro, left: 105, top: 78 }, { input: segundo, left: 505, top: 78 }]).png().toBuffer();
+  return sharp(fundo).composite([{ input: primeiro, left: 105, top: 78 }, { input: segundo, left: 505, top: 78 }]).png().timeout({ seconds: 5 }).toBuffer();
 }
+
+const cacheAvatares = new Map();
 
 async function baixarAvatar(usuario) {
   try {
-    const resposta = await fetch(usuario.displayAvatarURL({ extension: 'png', size: 256, forceStatic: true }), { signal: AbortSignal.timeout(5000) });
+    const url = usuario.displayAvatarURL({ extension: 'png', size: 256, forceStatic: true });
+    const salvo = cacheAvatares.get(url);
+    if (salvo && salvo.expira > Date.now()) return salvo.arquivo;
+    const resposta = await fetch(url, { signal: AbortSignal.timeout(2000) });
     if (!resposta.ok) return null;
     const arquivo = Buffer.from(await resposta.arrayBuffer());
-    return arquivo.length <= 2_000_000 ? arquivo : null;
+    if (arquivo.length > 2_000_000) return null;
+    if (cacheAvatares.size >= 100) cacheAvatares.delete(cacheAvatares.keys().next().value);
+    cacheAvatares.set(url, { arquivo, expira: Date.now() + 600_000 });
+    return arquivo;
   } catch { return null; }
 }
 
-export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar = baixarAvatar, gerarImagem = criarImagemMatch }) {
+export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar = baixarAvatar, gerarImagem = criarImagemMatch, prazoImagem = 8000 }) {
   const emAndamento = new Set();
   return async function aoMatch(interacao) {
     if (!interacao.isChatInputCommand() || interacao.commandName !== 'match') return;
@@ -92,20 +100,29 @@ export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar
       await interacao.reply({ content: 'Aguarde seu match anterior terminar.', flags: MessageFlags.Ephemeral }); return;
     }
     emAndamento.add(primeiro.id);
+    let resultado;
+    let temporizador;
     try {
       await interacao.deferReply();
       const porcentagem = calcularMatch(interacao.guildId, primeiro.id, segundo.id);
-      const [avatarPrimeiro, avatarSegundo] = await Promise.all([obterAvatar(primeiro), obterAvatar(segundo)]);
-      const imagem = await gerarImagem({ nomePrimeiro: primeiro.username,
-        nomeSegundo: segundo.username, avatarPrimeiro, avatarSegundo, porcentagem });
+      resultado = `💘 <@${primeiro.id}> + <@${segundo.id}> — **${porcentagem}%**\n${fraseMatch(porcentagem)}`;
+      await interacao.editReply({ content: `${resultado}\nPreparando a imagem…`, allowedMentions: { parse: [] } });
+      const prepararImagem = async () => {
+        const [avatarPrimeiro, avatarSegundo] = await Promise.all([obterAvatar(primeiro), obterAvatar(segundo)]);
+        return gerarImagem({ nomePrimeiro: primeiro.username, nomeSegundo: segundo.username, avatarPrimeiro, avatarSegundo, porcentagem });
+      };
+      const imagem = await Promise.race([prepararImagem(), new Promise((_, rejeitar) => {
+        temporizador = setTimeout(() => rejeitar(new Error('Imagem do match excedeu o prazo de geração')), prazoImagem);
+      })]);
+      clearTimeout(temporizador);
       await interacao.editReply({ content: `💘 <@${primeiro.id}> + <@${segundo.id}> — **${porcentagem}%**\n${fraseMatch(porcentagem)}`,
         files: [new AttachmentBuilder(imagem, { name: 'match.png', description: `Medidor de match: ${porcentagem}% — só por diversão.` })], allowedMentions: { parse: [] } });
     } catch (erro) {
       registrarErro('Falha no comando /match', erro);
       try {
-        if (interacao.deferred) await interacao.editReply({ content: 'Não consegui gerar o match. Tente novamente em instantes.' });
+        if (interacao.deferred) await interacao.editReply({ content: resultado ? `${resultado}\nA imagem não ficou disponível a tempo, mas esse é o resultado do match.` : 'Não consegui gerar o match. Tente novamente em instantes.', allowedMentions: { parse: [] } });
         else await interacao.reply({ content: 'Não consegui gerar o match.', flags: MessageFlags.Ephemeral });
       } catch (falha) { registrarErro('Falha ao responder ao match', falha); }
-    } finally { emAndamento.delete(primeiro.id); }
+    } finally { clearTimeout(temporizador); emAndamento.delete(primeiro.id); }
   };
 }
