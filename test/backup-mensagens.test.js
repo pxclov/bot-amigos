@@ -51,3 +51,44 @@ testar('download salva bytes completos por streaming e descarta arquivo incomple
  const destino=join(c.pasta,'arquivo.bin');await baixarArquivoBackup('https://cdn.discordapp.com/attachments/teste',destino,4);verificar.equal(await readFile(destino,'utf8'),'foto');
  const incompleto=join(c.pasta,'incompleto.bin');await verificar.rejects(baixarArquivoBackup('https://cdn.discordapp.com/attachments/teste',incompleto,20),/incompleto/);await verificar.rejects(stat(incompleto));await verificar.rejects(stat(incompleto+'.tmp'));
 });
+
+testar('recuperação aguarda anexos em andamento e mensagens aceitas na fila',async contexto=>{
+ const c=await cenario(contexto);let liberar,iniciou;
+ const inicio=new Promise(r=>iniciou=r),espera=new Promise(r=>liberar=r);
+ const arquivo=criarBackupMensagens({...c.dependencias,baixar:async(url,destino)=>{iniciou();await espera;await writeFile(destino,'foto');}});
+ const primeira=arquivo.guardar(c.mensagem);await inicio;
+ const edicao=arquivo.guardar({...c.mensagem,content:'edição na fila',editedTimestamp:2000});
+ c.dados.salvar({...c.dados.obter('10'),restauradoId:'20'});
+ const recuperacao=arquivo.restaurar('10',c.canal);
+ liberar();await Promise.all([primeira,edicao,recuperacao]);
+ verificar.equal((await arquivo.resumo('10')).falhas,0);
+ verificar.equal((await arquivo.resumo('20')).arquivos,1);
+ verificar.equal(c.envios.filter(e=>e.files).length,1);
+ verificar.match(c.envios[0].content,/edição na fila/);
+ verificar.equal(await readFile(c.envios[1].files[0].attachment,'utf8'),'foto');
+});
+
+testar('remoção durante download não recria arquivos nem mantém o backup',async contexto=>{
+ const c=await cenario(contexto);let liberar,iniciou;
+ const inicio=new Promise(r=>iniciou=r),espera=new Promise(r=>liberar=r);
+ const arquivo=criarBackupMensagens({...c.dependencias,baixar:async(url,destino)=>{iniciou();await espera;await writeFile(destino,'foto');}});
+ const gravacao=arquivo.guardar(c.mensagem);await inicio;c.dados.remover('10');
+ const remocao=arquivo.remover('10');liberar();await Promise.all([gravacao,remocao]);
+ await verificar.rejects(stat(join(c.pasta,'10')), {code:'ENOENT'});
+});
+
+testar('edição fora do cache passa pelo cliente e atualiza o backup',async contexto=>{
+ const {criarCliente}=await import('../src/cliente.js');
+ const cliente=criarCliente();contexto.after(()=>cliente.destroy());
+ const c=await cenario(contexto);await c.arquivo.guardar(c.mensagem);
+ const servidor=cliente.guilds._add({id:'123456789012345678',name:'teste',unavailable:false});
+ const canal=cliente.channels._add({id:'10',guild_id:servidor.id,type:ChannelType.GuildText,name:'chat'},servidor);
+ verificar.equal(canal.messages.cache.has('100'),false);
+ const {updated}=cliente.actions.MessageUpdate.handle({id:'100',channel_id:'10',guild_id:servidor.id,content:'editado'});
+ verificar.ok(updated);verificar.equal(updated.partial,true);
+ updated.fetch=async()=>({...c.mensagem,content:'editado',editedTimestamp:2000});
+ const arquivo=criarBackupMensagens({...c.dependencias,idServidor:servidor.id});
+ c.dados.salvar({...c.dados.obter('10'),idServidor:servidor.id});
+ await arquivo.guardar(updated);
+ verificar.equal(JSON.parse(await readFile(join(c.pasta,'10','100.json'),'utf8')).texto,'editado');
+});

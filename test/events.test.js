@@ -37,10 +37,6 @@ testar('configuração exige token e IDs numéricos válidos', () => {
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_SERVIDOR: 'servidor' }), /ID_SERVIDOR/);
   verificar.equal(lerConfiguracao(ambiente).idCanalInstagram, null);
   verificar.equal(lerConfiguracao(ambiente).idCargoInstagram, null);
-  verificar.equal(lerConfiguracao(ambiente).idCanalBaus, null);
-  verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223' }).idCanalBaus, '1579309049588219905');
-  verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_BAUS: '123456789012345679' }).idCanalBaus, '123456789012345679');
-  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_BAUS: 'inválido' }), /ID_CANAL_BAUS/);
   verificar.equal(lerConfiguracao({ ...ambiente, ID_SERVIDOR: '1555405459920392223', ATIVAR_INSTAGRAM: 'true' }).idCargoInstagram, '1577979049274380378');
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: '123456789012345679' }), /ID_CARGO_INSTAGRAM/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_INSTAGRAM: '123456789012345679', ID_CARGO_INSTAGRAM: 'inválido' }), /ID_CARGO_INSTAGRAM/);

@@ -29,6 +29,7 @@ export function criarBackupMensagens({ pasta, dados, idServidor, registrarErro, 
   const raiz = resolve(pasta);
   const filas = new Map(), historicos = new Map(), restauracoes = new Map();
   const destinos = new Set(), falhasHistorico = new Set();
+  const selecionado = id => dados.obter(id)?.idServidor === idServidor;
   const ativo = id => { const registro = dados.obter(id); return registro?.idServidor === idServidor && !registro.restauradoId; };
   function caminho(...ids) {
     if (ids.some(id => !/^[\w.-]+$/.test(String(id)) || String(id).includes('..'))) throw new Error('Caminho de backup inválido');
@@ -49,7 +50,9 @@ export function criarBackupMensagens({ pasta, dados, idServidor, registrarErro, 
     if (mensagem.author?.id === mensagem.client?.user?.id && mensagem.content?.startsWith('📜 Backup |')) return Promise.resolve();
     const chave = `${mensagem.channelId}:${mensagem.id}`;
     const tarefa = (filas.get(chave) ?? Promise.resolve()).catch(() => {}).then(async () => {
-      if (!ativo(mensagem.channelId)) return;
+      // Tarefas já aceitas devem terminar mesmo se o canal acabou de ser recuperado.
+      // Remover a seleção ainda cancela a gravação e permite apagar os arquivos.
+      if (!selecionado(mensagem.channelId)) return;
       if (mensagem.partial) mensagem = await mensagem.fetch();
       const diretorio = caminho(mensagem.channelId);
       await mkdir(diretorio, { recursive: true });
@@ -67,10 +70,10 @@ export function criarBackupMensagens({ pasta, dados, idServidor, registrarErro, 
         registro.anexos.push({ id: anexo.id, nome: anexo.name, tamanho: anexo.size, url: anexo.url,
           arquivo: anterior?.arquivo ?? null, erro: null });
       }
-      if (!ativo(mensagem.channelId)) return;
+      if (!selecionado(mensagem.channelId)) return;
       await gravar(arquivo, registro);
       for (const anexo of registro.anexos) {
-        if (!ativo(mensagem.channelId)) return;
+        if (!selecionado(mensagem.channelId)) return;
         try {
           const destino = caminho(mensagem.channelId, `${anexo.id}.bin`);
           if (!anexo.arquivo || !(await stat(destino).catch(() => null))) await baixar(anexo.url, destino, anexo.tamanho);
@@ -79,7 +82,7 @@ export function criarBackupMensagens({ pasta, dados, idServidor, registrarErro, 
           anexo.arquivo = null; anexo.erro = 'Não foi possível salvar o arquivo';
           registrarErro(`Falha ao guardar anexo ${anexo.id} do canal ${mensagem.channelId}`, erro);
         }
-        if (ativo(mensagem.channelId)) await gravar(arquivo, registro);
+        if (selecionado(mensagem.channelId)) await gravar(arquivo, registro);
       }
     });
     filas.set(chave, tarefa);

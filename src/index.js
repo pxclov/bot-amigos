@@ -1,4 +1,5 @@
-import { Client, EmbedBuilder, Events, GatewayIntentBits, Partials, PermissionFlagsBits } from 'discord.js';
+import { EmbedBuilder, Events, PermissionFlagsBits } from 'discord.js';
+import { criarCliente } from './cliente.js';
 import { lerConfiguracao, VARIAVEIS_CANAIS_LOGS } from './config.js';
 import { obterCanalTexto, validarCanais } from './canais.js';
 import { criarManipuladores } from './events.js';
@@ -8,8 +9,6 @@ import { resolve } from 'node:path';
 import { criarInstagram } from './instagram.js';
 import { criarDadosInstagram } from './instagram-dados.js';
 import { criarManipuladorBan, registrarComandoBan } from './ban.js';
-import { criarDadosOvocoins } from './ovocoins-dados.js';
-import { criarOvocoins } from './ovocoins.js';
 import { criarManipuladorFalar, registrarComandoFalar } from './falar.js';
 import { criarManipuladorMatch, registrarComandoMatch } from './match.js';
 import { criarBackup, criarDadosBackup } from './backup.js';
@@ -18,14 +17,12 @@ import { criarBackupMensagens } from './backup-mensagens.js';
 let configuracao;
 let bloqueios;
 let dadosInstagram;
-let dadosOvocoins;
 let dadosBackup;
 try {
   configuracao = lerConfiguracao();
   dadosBackup = criarDadosBackup({ caminho: resolve(`dados/backup-${configuracao.idServidor}.json`) });
   bloqueios = criarControleBloqueios({ caminho: resolve('dados/bloqueios-limpeza.json') });
   dadosInstagram = criarDadosInstagram({ caminho: resolve('dados/instagram.json') });
-  dadosOvocoins = criarDadosOvocoins({ caminho: resolve(`dados/ovocoins-${configuracao.idServidor}.json`) });
 } catch (erro) {
   console.error(erro.message);
   process.exit(1);
@@ -36,13 +33,7 @@ function registrarErro(contexto, erro) {
   console.error(`[${new Date().toISOString()}] ${contexto}: ${mensagem}`);
 }
 
-const cliente = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration,
-    GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
-  partials: [Partials.GuildMember, Partials.User],
-  allowedMentions: { parse: [] },
-});
+const cliente = criarCliente();
 
 async function enviarLog(dados, categoria = 'moderacao') {
   const idCanal = configuracao.idsCanaisLogs[categoria];
@@ -73,7 +64,6 @@ const mensagensBackup = criarBackupMensagens({ pasta: resolve(`dados/mensagens-$
   idServidor: configuracao.idServidor, registrarErro });
 const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, mensagens: mensagensBackup });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
-const ovocoins = criarOvocoins({ dados: dadosOvocoins, configuracao, registrarErro });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {
   cliente.on(evento, (...argumentos) => {
@@ -83,17 +73,13 @@ function observarEvento(evento, manipulador) {
 observarEvento(Events.GuildMemberAdd, manipuladores.aoEntrarMembro);
 observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
 observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
-observarEvento(Events.GuildMemberRemove, membro => ovocoins.aoAtualizarVoz(null,
-  { id: membro.id, guild: membro.guild, member: membro, channelId: null }));
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
-observarEvento(Events.VoiceStateUpdate, ovocoins.aoAtualizarVoz);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
 observarEvento(Events.MessageCreate, mensagensBackup.guardar);
 observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(mensagem));
 observarEvento(Events.MessageCreate, aoReceberComando);
 observarEvento(Events.InteractionCreate, async interacao => {
   if (await backup.aoInteragir(interacao)) return;
-  if (await ovocoins.aoInteragir(interacao)) return;
   if (interacao.isChatInputCommand() && interacao.commandName === 'match') { await aoMatch(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'falar') { await aoFalar(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'ban') await aoBanir(interacao);
@@ -116,15 +102,15 @@ observarEvento(Events.ChannelDelete, aoExcluirCanal);
 observarEvento(Events.ThreadDelete, aoExcluirCanal);
 cliente.on(Events.Error, erro => registrarErro('Discord', erro));
 cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
-cliente.on(Events.ShardDisconnect, (_, id) => ovocoins.pausar(id));
-cliente.on(Events.ShardReconnecting, id => ovocoins.pausar(id));
-cliente.on(Events.ShardResume, id => ovocoins.retomar(id));
-cliente.on(Events.ShardReady, id => ovocoins.retomar(id));
-cliente.on(Events.GuildUnavailable, servidor => { if (servidor.id === configuracao.idServidor) ovocoins.pausar(); });
-cliente.on(Events.GuildAvailable, servidor => { if (servidor.id === configuracao.idServidor) ovocoins.retomar(); });
 cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
+    const servidor = await cliente.guilds.fetch(configuracao.idServidor);
+    // Remove comandos legados da economia após atualizar a hospedagem.
+    const comandos = await servidor.commands.fetch();
+    for (const comando of comandos.values()) {
+      if (['saldo', 'cargo'].includes(comando.name)) await comando.delete();
+    }
     await registrarComandoBan(cliente, configuracao);
     await registrarComandoFalar(cliente, configuracao);
     await registrarComandoMatch(cliente, configuracao);
@@ -134,8 +120,6 @@ cliente.once(Events.ClientReady, async () => {
       configuracao.idCanalInstagram = null;
       registrarErro('Instagram indisponível nesta execução', erro);
     }
-    try { await ovocoins.iniciar(cliente); }
-    catch (erro) { ovocoins.parar(); registrarErro('Ovocoins indisponíveis nesta execução', erro); }
     console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático ativo; logs conforme a configuração.`);
     console.log(`Logs de limpeza: ${configuracao.idsCanaisLogs.limpeza ?? 'desativados'}`);
     console.log(`Logs de mute: ${configuracao.idsCanaisLogs.voz ?? 'desativados'}`);
@@ -145,7 +129,6 @@ cliente.once(Events.ClientReady, async () => {
       .catch(erro => registrarErro('Falha ao enviar aviso de bot online', erro));
   } catch (erro) {
     registrarErro('Falha na configuração do servidor', erro);
-    ovocoins.parar();
     await cliente.destroy();
     process.exitCode = 1;
   }
@@ -156,7 +139,6 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
   process.once(sinal, async () => {
     if (encerrando) return;
     encerrando = true;
-    ovocoins.parar();
     const limite = setTimeout(() => { cliente.destroy(); process.exit(0); }, 5000);
     try { await enviarLog({ title: 'Bot offline', color: 0xed4245, description: 'Encerramento normal do bot.' }, 'status'); }
     catch (erro) { registrarErro('Falha ao avisar encerramento', erro); }

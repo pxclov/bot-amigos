@@ -16,7 +16,6 @@ testar('servidor mantém IG e logs removidos desativados mesmo com IDs antigos n
   verificar.equal(configuracao.idsCanaisLogs.limpeza, null);
   verificar.equal(configuracao.idCanalInstagram, null);
   verificar.equal(configuracao.idCargoInstagram, null);
-  verificar.equal(configuracao.idCanalBaus, '1579309049588219905');
   verificar.equal(configuracao.idsCanaisLogs.moderacao, ambiente.ID_CANAL_LOGS);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ATIVAR_INSTAGRAM: 'talvez' }), /true ou false/);
   verificar.equal(lerConfiguracao({ ...ambiente, ATIVAR_LOGS_VOZ: 'true' }).idsCanaisLogs.voz, ambiente.ID_CANAL_VOZ);
@@ -25,8 +24,8 @@ testar('servidor mantém IG e logs removidos desativados mesmo com IDs antigos n
 testar('diagnóstico identifica variável, ID e falta de acesso ou exclusão do canal', async () => {
   for (const [codigo, texto] of [[10003, 'excluído'], [50001, 'acesso'], [50013, 'acesso']]) {
     const cliente = { channels: { fetch: async () => { throw Object.assign(new Error('Discord'), { code: codigo }); } } };
-    await verificar.rejects(obterCanalTexto(cliente, 'servidor', 'canal', 'ID_CANAL_BAUS'), erro =>
-      erro.message.includes('ID_CANAL_BAUS=canal') && erro.message.includes(texto));
+    await verificar.rejects(obterCanalTexto(cliente, 'servidor', 'canal', 'ID_CANAL_ENTRADA'), erro =>
+      erro.message.includes('ID_CANAL_ENTRADA=canal') && erro.message.includes(texto));
   }
   await verificar.rejects(obterCanalTexto({ channels: { fetch: async () => null } }, 'servidor', 'id', 'ID_CANAL_VOZ'), /ID_CANAL_VOZ=id/);
 });

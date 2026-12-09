@@ -185,8 +185,17 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
           if (salvo.permissoes.some(regra => regra.type === 0 && !cargos.has(regra.id))) {
             await responder('Um cargo usado nas permissões foi excluído. A recuperação foi bloqueada para não alterar o acesso ao canal.'); return true;
           }
-          const categoria = salvo.categoria && (canais.get(salvo.categoria)
-            ?? canais.get(dados.obter(salvo.categoria)?.restauradoId));
+          let categoria;
+          let idCategoria = salvo.categoria;
+          const visitados = new Set();
+          while (idCategoria && !visitados.has(idCategoria)) {
+            visitados.add(idCategoria);
+            categoria = canais.get(idCategoria);
+            if (categoria) break;
+            const registroCategoria = dados.obter(idCategoria);
+            if (registroCategoria?.idServidor !== servidor.id || registroCategoria.tipo !== ChannelType.GuildCategory) break;
+            idCategoria = registroCategoria.restauradoId;
+          }
           if (salvo.categoria && (!categoria || categoria.type !== ChannelType.GuildCategory)) {
             await responder('Recupere a categoria original primeiro. Se ela não tiver backup, será necessário revisar a estrutura manualmente.'); return true;
           }

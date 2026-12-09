@@ -11,7 +11,6 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Registra aplicação, alteração e remoção manual de castigos (timeout).
 - Registra bans, remoções de bans e expulsões, com responsável e motivo quando disponíveis.
 - `/ban usuario:@membro motivo:...` bane um membro, respeitando permissões e hierarquia de cargos.
-- Baús aleatórios no `・sms` e tempo em call rendem **ovocoins**, trocáveis por um cargo personalizado.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
@@ -21,9 +20,9 @@ Bot de Discord em Node.js com mensagens de log em português.
 
 Por decisão do dono, **Instagram**, **logs de mute** e **logs de limpeza** estão desativados no servidor `1555405459920392223`. Seus canais antigos e o cargo `ig` foram removidos. Isso já vale por padrão no código, mesmo que a hospedagem ainda tenha os IDs antigos.
 
-As opções `ATIVAR_INSTAGRAM`, `ATIVAR_LOGS_VOZ` e `ATIVAR_LOGS_LIMPEZA` aceitam `true` ou `false`. Para reativar um recurso, defina `true` e configure os IDs dos novos canais/cargo. Em outros servidores, o padrão dessas opções é `true`. Os comandos `cl`, `tomalerda` e `eliefi` continuam funcionando sem registrar a limpeza; logs de entrada/saída de call, `/ban`, baús e ovocoins permanecem habilitados.
+As opções `ATIVAR_INSTAGRAM`, `ATIVAR_LOGS_VOZ` e `ATIVAR_LOGS_LIMPEZA` aceitam `true` ou `false`. Para reativar um recurso, defina `true` e configure os IDs dos novos canais/cargo. Em outros servidores, o padrão dessas opções é `true`. Os comandos `cl`, `tomalerda` e `eliefi` continuam funcionando sem registrar a limpeza; logs de entrada/saída de call e `/ban` permanecem habilitados.
 
-Um canal de log inexistente ou sem permissões agora desativa somente aquela categoria durante a execução, sem redirecionar registros para outro canal. Falhas no Instagram ou nas ovocoins também não derrubam os demais recursos. O terminal identifica a variável e o ID problemáticos. Corrija a configuração e reinicie para reativar o recurso.
+Um canal de log inexistente ou sem permissões agora desativa somente aquela categoria durante a execução, sem redirecionar registros para outro canal. Falhas no Instagram também não derrubam os demais recursos. O terminal identifica a variável e o ID problemáticos. Corrija a configuração e reinicie para reativar o recurso.
 
 ## Configuração
 
@@ -94,21 +93,6 @@ Quem usa o comando e o bot precisam da permissão **Banir Membros**. O alvo prec
 
 O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os demais bans. O bot aparece como executor e o motivo inclui o ID de quem usou `/ban`, além do motivo informado. Não é gerado um segundo log pelo comando.
 
-## Ovocoins, baús e cargo personalizado
-
-- **Call:** cada hora completa acumulada rende **10 ovocoins**. Duas sessões de 30 minutos somam uma hora. Conta qualquer canal de voz, inclusive sozinho, mutado, ensurdecido ou AFK; bots não ganham moedas.
-- **Baús:** aparecem no `・sms` (`1579309049588219905`) em intervalos sorteados entre **30 e 60 minutos**. O primeiro membro a clicar em **Abrir baú** recebe de **5 a 20 ovocoins**. Só há um vencedor; cada baú expira no horário previsto para o próximo.
-- **Saldo:** `/saldo` mostra, em privado, suas moedas, tempo acumulado e progresso para a próxima recompensa.
-- **Cargo:** `/cargo nome:Seu nome cor:#E1306C` custa **200 ovocoins**, cria o cargo e o atribui ao comprador. O nome pode ter até 100 caracteres; a cor aceita seis dígitos hexadecimais, com ou sem `#`. É uma compra permanente, limitada a um cargo por membro. O bot não concede permissões, não torna o cargo mencionável e não promove a posição dele. A cor visível do membro depende dos cargos acima; a moderação pode ajustar a posição conforme as regras do servidor.
-
-`ID_CANAL_BAUS` permite trocar o canal de drops. Neste servidor há um destino padrão; em outro servidor, preencha essa variável para ativar as ovocoins. O bot precisa ver o canal, enviar mensagens e inserir links/embeds. Para entregar cargos, precisa de **Gerenciar Cargos**, com seu cargo acima da última posição. O registro de `/saldo` e `/cargo` ocorre ao iniciar e preserva os outros comandos.
-
-Tempo e drops são verificados a cada 30 segundos, portanto a recompensa pode aparecer até 30 segundos depois do prazo. Apenas o tempo observado enquanto o bot está conectado conta; ele não estima tempo offline. Ao iniciar ou reconectar, quem já estiver em call começa a contar a partir desse momento, mantendo o progresso anteriormente salvo. Desligamentos normais salvam o progresso; uma queda abrupta pode perder até o último intervalo não salvo. Após ficar offline, o bot agenda um novo intervalo, sem soltar baús acumulados.
-
-Saldos, tempo, compras e vencedor do baú ficam em `dados/ovocoins-ID_DO_SERVIDOR.json`, fora do Git. **Preserve a pasta `dados` na hospedagem e execute uma única instância do bot.** A moeda é apenas interna ao servidor, sem integração com dinheiro real.
-
-Uma compra interrompida mantém as 200 moedas reservadas e pode ser retomada com `/cargo`, sem novo débito, ou cancelada com `/cargo cancelar:true`. O cancelamento remove o cargo incompleto antes de devolver a reserva. Cargos alterados pela moderação exigem revisão da equipe. Uma compra concluída não pode ser reembolsada pelo comando; se a equipe excluir o cargo depois, o bot não o recria automaticamente.
-
 ## Limpar as próprias mensagens
 
 Envie **apenas** `cl` ou `tomalerda` em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens, exceto durante um bloqueio do `eliefi`; as mensagens de outras pessoas são preservadas.
@@ -178,9 +162,9 @@ Os testes locais simulam eventos sem precisar do token. Depois de configurar, co
 - [Components V2 e Media Gallery](https://docs.discord.com/developers/components/reference)
 - [Emojis da aplicação](https://docs.discord.com/developers/resources/emoji#application-owned-emoji)
 
-## Atualização: drops desativados
+## Status do bot
 
-Os baús aleatórios foram desativados. Botões antigos não pagam moedas. Saldos existentes, recompensas por call e compra de cargos permanecem. O canal 1579392779799232614 recebe avisos de início e encerramento normal; quedas abruptas não permitem aviso de offline. ID_CANAL_STATUS permite alterar esse destino.
+O canal 1579392779799232614 recebe avisos de início e encerramento normal; quedas abruptas não permitem aviso de offline. ID_CANAL_STATUS permite alterar esse destino.
 
 ## Mensagens do criador
 

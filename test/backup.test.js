@@ -32,3 +32,22 @@ testar('backupgeral guarda a categoria e seus canais, sem incluir outra categori
 testar('backupgeral recusa ID inválido, canal comum e usuário sem administrador',async()=>{
  for(const tipo of ['invalido','texto','admin']){const c=cenario();const id='123456789012345678';c.evento.commandName='backupgeral';c.opcoes.categoria_id=tipo==='invalido'?'abc':id;c.canais.set(id,{...c.canal,id,type:tipo==='texto'?ChannelType.GuildText:ChannelType.GuildCategory});if(tipo==='admin')c.semAdmin();await c.backup.aoInteragir(c.evento);verificar.equal(c.dados.listar().length,0);}
 });
+
+testar('recuperação segue várias substituições da categoria',async()=>{
+ const c=cenario();const base={...copiarCanal(c.canal),tipo:ChannelType.GuildCategory,categoria:null};
+ c.dados.salvar({...base,id:'1',restauradoId:'2'});c.dados.salvar({...base,id:'2',restauradoId:'3'});c.dados.salvar({...base,id:'3'});
+ c.dados.salvar({...copiarCanal(c.canal),categoria:'1'});c.canais.clear();c.canais.set('3',{...c.canal,id:'3',type:ChannelType.GuildCategory});
+ c.evento.commandName='recuperar';c.opcoes.id='10';await c.backup.aoInteragir(c.evento);
+ verificar.equal(c.criados.length,1);verificar.equal(c.criados[0].parent,'3');
+});
+
+testar('cadeia de categorias cíclica ou de outro servidor não permite recuperação',async()=>{
+ for(const outroServidor of [false,true]){
+  const c=cenario();const base={...copiarCanal(c.canal),tipo:ChannelType.GuildCategory,categoria:null};
+  c.dados.salvar({...base,id:'1',restauradoId:'2',idServidor:outroServidor?'outro':'s'});c.dados.salvar({...base,id:'2',restauradoId:'1'});
+  c.dados.salvar({...copiarCanal(c.canal),categoria:'1'});c.canais.clear();
+  if(outroServidor)c.canais.set('2',{...c.canal,id:'2',type:ChannelType.GuildCategory});
+  c.evento.commandName='recuperar';c.opcoes.id='10';await c.backup.aoInteragir(c.evento);
+  verificar.equal(c.criados.length,0);verificar.match(c.respostas.at(-1).content,/Recupere a categoria/);
+ }
+});
