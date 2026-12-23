@@ -12,3 +12,18 @@ testar('match entrega resultado antes da imagem e preserva porcentagem se a gera
  verificar.match(respostas.at(-1).content,/não ficou disponível a tempo/);
  verificar.equal(respostas[0].content.match(/\*\*\d+%\*\*/)[0],respostas.at(-1).content.match(/\*\*\d+%\*\*/)[0]);
 });
+
+testar('par especial sempre recebe 1000% em ambas as ordens e em dias diferentes',async()=>{
+ const ids=['530971580780511244','1338565354267607182'];
+ for(const dia of ['2026-12-01','2027-01-01']){
+  verificar.equal(calcularMatch('s',...ids,new Date(dia)),1000);
+  verificar.equal(calcularMatch('s',...ids.toReversed(),new Date(dia)),1000);
+  for(const id of ids)verificar.ok(calcularMatch('s',id,'outro',new Date(dia))<=100);
+ }
+ const imagem=await criarImagemMatch({nomePrimeiro:'A',nomeSegundo:'B',porcentagem:1000});
+ const meta=await sharp(imagem).metadata();verificar.equal(meta.width,800);verificar.equal(meta.height,440);
+ // A barra fica cheia, sem ultrapassar a moldura à direita.
+ const borda=await sharp(imagem).extract({left:720,top:340,width:1,height:1}).removeAlpha().raw().toBuffer();
+ verificar.ok(borda[0]<150);
+ await verificar.rejects(criarImagemMatch({porcentagem:101}),/inválida/);
+});

@@ -28,6 +28,7 @@ export async function registrarComandoMatch(cliente, configuracao) {
 }
 
 export function calcularMatch(idServidor, primeiro, segundo, data = new Date()) {
+  if ([primeiro, segundo].sort().join(':') === '1338565354267607182:530971580780511244') return 1000;
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(data);
   return createHash('sha256').update([idServidor, ...[primeiro, segundo].sort(), dia].join(':')).digest().readUInt32BE(0) % 101;
 }
@@ -41,7 +42,8 @@ export function fraseMatch(porcentagem) {
 }
 
 export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimeiro, avatarSegundo, porcentagem }) {
-  if (!Number.isInteger(porcentagem) || porcentagem < 0 || porcentagem > 100) throw new Error('Porcentagem inválida');
+  if (!Number.isInteger(porcentagem) || porcentagem < 0 || (porcentagem > 100 && porcentagem !== 1000)) throw new Error('Porcentagem inválida');
+  const preenchimento = Math.min(porcentagem, 100);
   const circulo = Buffer.from('<svg width="190" height="190"><circle cx="95" cy="95" r="95" fill="white"/></svg>');
   const avatar = async arquivo => {
     const imagem = arquivo ? sharp(arquivo, { limitInputPixels: 4_000_000 }).resize(190, 190, { fit: 'cover' })
@@ -60,9 +62,9 @@ export async function criarImagemMatch({ nomePrimeiro, nomeSegundo, avatarPrimei
     ${textoMatch(String(nomePrimeiro), 200, 301, 21, '#fff', 300)}
     ${textoMatch(String(nomeSegundo), 600, 301, 21, '#fff', 300)}
     <rect x="90" y="325" width="620" height="51" rx="25" fill="#241130" stroke="#e6c4ff" stroke-width="2"/>
-    ${porcentagem ? `<rect x="94" y="329" width="${612 * porcentagem / 100}" height="43" rx="${Math.min(21, 306 * porcentagem / 100)}" fill="url(#rosa)"/>` : ''}
+    ${porcentagem ? `<rect x="94" y="329" width="${612 * preenchimento / 100}" height="43" rx="${Math.min(21, 306 * preenchimento / 100)}" fill="url(#rosa)"/>` : ''}
     ${textoMatch(`${porcentagem}%`, 400, 361, 29, '#fff')}
-    ${textoMatch('Só por diversão • O resultado muda a cada dia', 400, 412, 15, '#ddc4ed')}
+    ${textoMatch(porcentagem === 1000 ? 'Só por diversão • Esse match é sempre 1000%!' : 'Só por diversão • O resultado muda a cada dia', 400, 412, 15, '#ddc4ed')}
   </svg>`);
   return sharp(fundo).composite([{ input: primeiro, left: 105, top: 78 }, { input: segundo, left: 505, top: 78 }]).png().timeout({ seconds: 5 }).toBuffer();
 }
