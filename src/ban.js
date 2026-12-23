@@ -1,4 +1,5 @@
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { mensagemComIcone } from './icones.js';
 
 export function criarComandoBan() {
   return new SlashCommandBuilder().setName('ban').setDescription('Banir um membro do servidor')
@@ -16,9 +17,9 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
   const banimentosPendentes = new Set();
   return async function aoBanir(interacao) {
     if (!interacao.isChatInputCommand() || interacao.commandName !== 'ban') return;
-    const responder = conteudo => interacao.deferred
-      ? interacao.editReply({ content: conteudo, allowedMentions: { parse: [] } })
-      : interacao.reply({ content: conteudo, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    const responder = (conteudo, tipo = 'aviso') => interacao.deferred
+      ? interacao.editReply({ content: mensagemComIcone(conteudo, tipo), allowedMentions: { parse: [] } })
+      : interacao.reply({ content: mensagemComIcone(conteudo, tipo), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     let chave;
     let banido = false;
     try {
@@ -75,7 +76,7 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
         deleteMessageSeconds: 0,
       });
       banido = true;
-      await responder(`<@${usuario.id}> foi banido do servidor.`);
+      await responder(`<@${usuario.id}> foi banido do servidor.`, 'moderacao');
     } catch (erro) {
       registrarErro('Falha no comando /ban', erro);
       try {

@@ -1,5 +1,6 @@
 import { EmbedBuilder, Events, PermissionFlagsBits } from 'discord.js';
 import { criarCliente } from './cliente.js';
+import { prepararIconesBot, logComIcone } from './icones.js';
 import { lerConfiguracao, VARIAVEIS_CANAIS_LOGS } from './config.js';
 import { obterCanalTexto, validarCanais } from './canais.js';
 import { criarManipuladores } from './events.js';
@@ -40,7 +41,7 @@ async function enviarLog(dados, categoria = 'moderacao') {
   if (!idCanal) return;
   const canal = await obterCanalTexto(cliente, configuracao.idServidor, idCanal, VARIAVEIS_CANAIS_LOGS[categoria] ?? 'ID_CANAL_STATUS');
   await canal.send({
-    embeds: [new EmbedBuilder(dados).setTimestamp().setFooter({ text: 'Logs do servidor' })],
+    embeds: [new EmbedBuilder(logComIcone(dados, categoria)).setTimestamp().setFooter({ text: 'Logs do servidor' })],
     allowedMentions: { parse: [] },
   });
 }
@@ -105,6 +106,7 @@ cliente.on(Events.ShardError, erro => registrarErro('Conexão', erro));
 cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
+    await prepararIconesBot(cliente, registrarErro);
     const servidor = await cliente.guilds.fetch(configuracao.idServidor);
     // Remove comandos legados da economia após atualizar a hospedagem.
     const comandos = await servidor.commands.fetch();

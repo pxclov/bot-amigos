@@ -1,4 +1,5 @@
 import { PermissionFlagsBits } from 'discord.js';
+import { mensagemComIcone } from './icones.js';
 import { criarControleBloqueios } from './bloqueios.js';
 
 const COMANDOS_LIMPEZA = new Set(['cl', 'tomalerda', 'eliefi']);
@@ -62,7 +63,7 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
 
   async function avisar(canal, conteudo) {
     try {
-      await canal.send({ content: conteudo, allowedMentions: { parse: [] } });
+      await canal.send({ content: mensagemComIcone(conteudo, 'aviso'), allowedMentions: { parse: [] } });
     } catch (erro) {
       registrarErro('Não foi possível enviar o aviso de limpeza', erro);
     }
