@@ -99,3 +99,41 @@ test('migração remove somente comandos de barra conhecidos, preservando outros
     application: { commands: { fetch: async () => new Map([['match', criar('match')]]) } } }, { idServidor: 'servidor' });
   assert.deepEqual(removidos, ['ban', 'match']);
 });
+
+test('erro de argumento explica o que falta; erro interno não culpa os argumentos nem a DM', async () => {
+  const enviar = async (content, executar = () => assert.fail('Não executar'), extra = {}) => {
+    const envios = [];
+    const m = { ...mensagem(), content, ...extra, channel: { send: async dados => envios.push(dados.content) } };
+    await criarManipuladorPrefixo({ configuracao: { idServidor: 'servidor' }, executar, registrarErro: () => {} })(m);
+    assert.equal(envios.length, 1);
+    return envios[0];
+  };
+  assert.match(await enviar('r!ig minha legenda'), /Falta anexar um arquivo[^]*r!ig legenda/);
+  assert.match(await enviar('r!ban'), /Falta informar usuario[^]*r!ban @pessoa/);
+  assert.match(await enviar('r!canais agora'), /não leva nada depois do nome[^]*`r!canais`/);
+  const desconhecido = { users: { fetch: async () => { throw Object.assign(new Error('Unknown User'), { code: 10013 }); } } };
+  assert.match(await enviar(`r!match ${alvo.id}`, undefined, { client: desconhecido }), /Não encontrei essa pessoa/);
+  const interno = await enviar('r!canais', async () => { throw new Error('segredo interno'); });
+  assert.match(interno, /erro inesperado em r!canais/);
+  assert.doesNotMatch(interno, /segredo|argumentos|diretas/);
+});
+
+test('com DM fechada, r!ig confirma no chat e os demais avisam uma única vez', async () => {
+  const dmFechada = async () => { throw Object.assign(new Error('Cannot send messages to this user'), { code: 50007 }); };
+  const criarCaso = content => {
+    const envios = [];
+    const m = { ...mensagem(), content, attachments: new Map([['foto', { id: 'foto' }]]), channel: { send: async dados => {
+      envios.push(dados.content); return { edit: async novos => envios.push(novos.content) }; } } };
+    m.author = { id: 'autor', send: dmFechada };
+    return { m, envios };
+  };
+  const executar = async interacao => { await interacao.deferReply({ flags: MessageFlags.Ephemeral }); await interacao.editReply({ content: 'Publicado' }); };
+  const receber = criarManipuladorPrefixo({ configuracao: { idServidor: 'servidor' }, executar, registrarErro: () => {} });
+  const ig = criarCaso('r!ig oi');
+  await receber(ig.m);
+  assert.deepEqual(ig.envios, ['Processando…', 'Publicado']);
+  const nuke = criarCaso('r!nuke');
+  await receber(nuke.m);
+  assert.equal(nuke.envios.length, 1);
+  assert.match(nuke.envios[0], /Habilite mensagens diretas/);
+});

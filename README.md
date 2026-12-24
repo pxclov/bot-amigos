@@ -31,7 +31,7 @@ O prefixo é **`r!`**. Use `r!ajuda` no chat para consultar os comandos. Exemplo
 
 Também aceita opções nomeadas, como `r!backup canal:#canal guardar:false`. Use aspas para valores de várias palavras antes de outras opções. Os comandos antigos sem prefixo de limpeza continuam compatíveis.
 
-**Respostas privadas vão por DM**, pois mensagens comuns não têm respostas efêmeras. Permita mensagens diretas dos membros deste servidor. Se a DM não puder ser aberta, uma ação administrativa não será iniciada. Match e ajuda aparecem no chat; botões e formulários do Instagram continuam funcionando. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
+**Respostas privadas vão por DM**, pois mensagens comuns não têm respostas efêmeras. Permita mensagens diretas dos membros deste servidor. Se a DM não puder ser aberta, uma ação administrativa não será iniciada; o `r!ig` funciona mesmo assim e confirma no chat. Quando falta algo no comando, o bot diz o que falta e mostra um exemplo. Match e ajuda aparecem no chat; botões e formulários do Instagram continuam funcionando. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
 
 O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID também no painel da hospedagem. Até informar os novos cargos e canais, use `ATIVAR_CARGO_AUTOMATICO=false`, `ATIVAR_LOGS=false` e `ATIVAR_INSTAGRAM=false`. Para ativar, preencha os IDs correspondentes e mude as opções para `true`. O arquivo `.env` local não é enviado ao GitHub; variáveis da hospedagem têm prioridade.
 
