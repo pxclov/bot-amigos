@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url';
 
 const PADROES = { entrada: '📥', saida: '📤', entrada_call: '🎙️', saida_call: '🔇',
-  moderacao: '⚔️', limpeza: '🗑️', backup: '☁️', recuperar: '🔄', online: '✅', offline: '❌', aviso: '⚠️' };
+  moderacao: '⚔️', limpeza: '🗑️', backup: '☁️', recuperar: '🔄', online: '✅', offline: '❌', aviso: '⚠️',
+  usuario: '👤', detalhes: '📋', convite: '🔗' };
 const icones = new Map();
 
 export async function prepararIconesBot(cliente, registrarErro) {
@@ -20,17 +21,20 @@ export async function prepararIconesBot(cliente, registrarErro) {
   }
 }
 
-export function mensagemComIcone(texto, tipo = 'aviso') {
+export function iconeEmTexto(tipo) {
   const emoji = icones.get(tipo);
-  const prefixo = emoji ? `<:${emoji.name}:${emoji.id}>` : PADROES[tipo] ?? PADROES.aviso;
-  const mensagem = `${prefixo} ${texto}`;
+  return emoji ? `<:${emoji.name}:${emoji.id}>` : PADROES[tipo] ?? PADROES.aviso;
+}
+
+export function mensagemComIcone(texto, tipo = 'aviso') {
+  const mensagem = `${iconeEmTexto(tipo)} ${texto}`;
   // Mensagens próximas do limite mantêm todo o conteúdo original.
   return mensagem.length <= 2000 ? mensagem : texto;
 }
 
 export function logComIcone(dados, categoria) {
   const tipos = { entrada: 'entrada', saida: 'saida', entradaCall: 'entrada_call',
-    saidaCall: 'saida_call', voz: 'saida_call', moderacao: 'moderacao', limpeza: 'limpeza' };
+    saidaCall: 'saida_call', voz: 'saida_call', moderacao: 'moderacao', limpeza: 'limpeza', convite: 'convite' };
   const tipo = dados.title?.startsWith('Falha') ? 'aviso'
     : categoria === 'status' ? (dados.title === 'Bot online' ? 'online' : 'offline')
       : tipos[categoria] ?? 'aviso';

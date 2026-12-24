@@ -55,8 +55,10 @@ testar('configuração resolve sete canais distintos sem precisar do canal padr�
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_SAIDA,
     voz: ambiente.ID_CANAL_VOZ, moderacao: ambiente.ID_CANAL_MODERACAO,
     entradaCall: ambiente.ID_CANAL_ENTRADA_CALL, saidaCall: ambiente.ID_CANAL_SAIDA_CALL,
-    limpeza: ambiente.ID_CANAL_LIMPEZA,
+    limpeza: ambiente.ID_CANAL_LIMPEZA, convite: null,
   });
+  verificar.equal(lerConfiguracao({ ...ambiente, ID_CANAL_CONVITE: '1585734195358072832' }).idsCanaisLogs.convite, '1585734195358072832');
+  verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_CONVITE: 'inválido' }), /ID_CANAL_CONVITE/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_VOZ: '' }), /ID_CANAL_VOZ/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_SAIDA: 'inválido' }), /ID_CANAL_SAIDA/);
   verificar.throws(() => lerConfiguracao({ ...ambiente, ID_CANAL_ENTRADA_CALL: 'inválido' }), /ID_CANAL_ENTRADA_CALL/);
@@ -72,7 +74,7 @@ testar('canal padrão mantém compatibilidade e canais específicos têm priorid
     entrada: ambiente.ID_CANAL_ENTRADA, saida: ambiente.ID_CANAL_LOGS,
     voz: ambiente.ID_CANAL_LOGS, moderacao: ambiente.ID_CANAL_LOGS,
     entradaCall: ambiente.ID_CANAL_LOGS, saidaCall: ambiente.ID_CANAL_LOGS,
-    limpeza: ambiente.ID_CANAL_LIMPEZA,
+    limpeza: ambiente.ID_CANAL_LIMPEZA, convite: ambiente.ID_CANAL_LOGS,
   });
 });
 
@@ -122,7 +124,8 @@ testar('entrada atribui cargo, registra membro e ignora outros servidores', asyn
   const membro = criarMembro();
   await cenario.aoEntrarMembro(membro);
   verificar.ok(membro.roles.cache.has(configuracao.idCargoMembro));
-  verificar.equal(cenario.registros[0].title, 'Membro entrou no servidor');
+  verificar.equal(cenario.registros[0].title, 'Membro entrou');
+  verificar.equal(cenario.registros[0].usuario.id, membro.id);
   const outroMembro = criarMembro({ guild: { id: 'outro' } });
   await cenario.aoEntrarMembro(outroMembro);
   verificar.equal(outroMembro.roles.cache.size, 0);
@@ -145,7 +148,7 @@ testar('falha no cargo gera erro visível e ainda registra entrada', async () =>
   const cenario = prepararTeste();
   await cenario.aoEntrarMembro(criarMembro({ roles: { cache: new Set(), add: async () => { throw new Error('Sem permissão'); } } }));
   verificar.equal(cenario.erros.length, 1);
-  verificar.deepEqual(cenario.registros.map(registro => registro.title), ['Falha ao atribuir cargo', 'Membro entrou no servidor']);
+  verificar.deepEqual(cenario.registros.map(registro => registro.title), ['Falha ao atribuir cargo', 'Membro entrou']);
   verificar.deepEqual(cenario.categorias, ['entrada', 'entrada']);
 });
 
@@ -159,8 +162,8 @@ testar('falha no envio de registros não impede o cargo automático', async () =
 testar('saída não inventa causa ou responsável', async () => {
   const cenario = prepararTeste();
   await cenario.aoSairMembro(criarMembro());
-  verificar.equal(cenario.registros[0].title, 'Membro saiu do servidor');
-  verificar.equal(cenario.registros[0].fields.some(campo => campo.name === 'Responsável'), false);
+  verificar.equal(cenario.registros[0].title, 'Membro saiu');
+  verificar.equal('responsavel' in cenario.registros[0], false);
 });
 
 testar('entrada, troca e saída de call não geram falsos mutes', async () => {
@@ -170,10 +173,10 @@ testar('entrada, troca e saída de call não geram falsos mutes', async () => {
   await cenario.aoAtualizarVoz(criarEstadoVoz({ selfMute: true }), criarEstadoVoz({ channelId: null }));
   verificar.deepEqual(cenario.registros.map(registro => registro.title), ['Entrou na call', 'Saiu da call', 'Entrou na call', 'Saiu da call']);
   verificar.deepEqual(cenario.categorias, ['entradaCall', 'saidaCall', 'entradaCall', 'saidaCall']);
-  verificar.equal(cenario.registros[1].fields[1].value, '<#call1>');
-  verificar.equal(cenario.registros[1].fields[2].value, '<#call2>');
-  verificar.equal(cenario.registros[2].fields[1].value, '<#call2>');
-  verificar.equal(cenario.registros[2].fields[2].value, '<#call1>');
+  verificar.equal(cenario.registros[1].fields[0].value, '<#call1>');
+  verificar.equal(cenario.registros[1].fields[1].value, '<#call2>');
+  verificar.equal(cenario.registros[2].fields[0].value, '<#call2>');
+  verificar.equal(cenario.registros[2].fields[1].value, '<#call1>');
 });
 
 testar('falha no log de saída não impede entrada e mute durante uma troca de call', async () => {
@@ -193,7 +196,7 @@ testar('registra mute/desmute de microfone e ouvidos, próprio e de moderação'
     await cenario.aoAtualizarVoz(criarEstadoVoz(), criarEstadoVoz({ [chave]: true }));
     await cenario.aoAtualizarVoz(criarEstadoVoz({ [chave]: true }), criarEstadoVoz());
     verificar.equal(cenario.registros.length, 2, chave);
-    verificar.notEqual(cenario.registros[0].fields[2].value, cenario.registros[1].fields[2].value);
+    verificar.notEqual(cenario.registros[0].fields[1].value, cenario.registros[1].fields[1].value);
   }
   const cenario = prepararTeste();
   await cenario.aoAtualizarVoz(criarEstadoVoz(), criarEstadoVoz());
@@ -208,7 +211,7 @@ testar('ban, desban e expulsão incluem o responsável exato e deduplicam', asyn
     await cenario.aoCriarRegistroAuditoria(registroAuditoria, servidor);
     await cenario.aoCriarRegistroAuditoria(registroAuditoria, servidor);
     verificar.equal(cenario.registros.at(-1).title, titulo);
-    verificar.match(cenario.registros.at(-1).fields[1].value, /423456789012345678/);
+    verificar.equal(cenario.registros.at(-1).responsavel.id, '423456789012345678');
   }
   verificar.equal(cenario.registros.length, 3);
 });
@@ -234,6 +237,39 @@ testar('eventos de voz e moderação de outro servidor são ignorados', async ()
 testar('limita campos e aceita auditoria sem usuário ou motivo', async () => {
   const cenario = prepararTeste();
   await cenario.aoCriarRegistroAuditoria(criarRegistroAuditoria(AuditLogEvent.MemberBanAdd, { reason: 'a'.repeat(2000), executorId: null }), servidor);
-  verificar.equal(cenario.registros[0].fields[2].value.length, 1024);
-  verificar.equal(cenario.registros[0].fields[1].value, 'Não informado pelo Discord');
+  verificar.equal(cenario.registros[0].fields[0].value.length, 1024);
+  verificar.equal(cenario.registros[0].responsavel.id, null);
+});
+
+testar('entrada e saída detalham conta, total de membros e cargo quando ativo', async () => {
+  const cenario = prepararTeste();
+  const membro = criarMembro({ user: { tag: 'amigo', createdTimestamp: 1_000_000 }, guild: { ...servidor, memberCount: 110 },
+    joinedTimestamp: 2_000_000 });
+  await cenario.aoEntrarMembro(membro);
+  await cenario.aoSairMembro(membro);
+  const [entrada, saida] = cenario.registros.map(registro => Object.fromEntries(registro.fields.map(({ name, value }) => [name, value])));
+  verificar.deepEqual(entrada, { Tag: '`amigo`', ID: '`323456789012345678`', 'Conta criada em': '<t:1000:F> (<t:1000:R>)',
+    'Total de membros': '`110`', Cargo: `<@&${configuracao.idCargoMembro}>` });
+  verificar.equal(saida['Entrou no servidor em'], '<t:2000:F> (<t:2000:R>)');
+  verificar.equal(saida['Total de membros'], '`110`');
+});
+
+testar('convite criado registra link, limites e quem criou, somente no servidor configurado', async () => {
+  const cenario = prepararTeste();
+  const convite = { code: 'abc123', guild: servidor, channelId: 'call1', maxUses: 0, maxAge: 2_592_000, temporary: false,
+    expiresTimestamp: 3_000_000, inviterId: '423456789012345678', inviter: { tag: 'moderador' } };
+  await cenario.aoCriarConvite(convite);
+  await cenario.aoCriarConvite({ ...convite, maxUses: 5, maxAge: 3600, temporary: true });
+  await cenario.aoCriarConvite({ ...convite, maxAge: 0, expiresTimestamp: null, inviterId: null, inviter: null });
+  await cenario.aoCriarConvite({ ...convite, guild: { id: 'outro' } });
+  verificar.deepEqual(cenario.categorias, ['convite', 'convite', 'convite']);
+  verificar.equal(cenario.registros[0].title, 'Convite criado');
+  verificar.equal(cenario.registros[0].convite, 'discord.gg/abc123');
+  verificar.equal(cenario.registros[0].responsavel.id, '423456789012345678');
+  const valores = cenario.registros.map(registro => registro.fields.map(campo => campo.value));
+  verificar.deepEqual(valores, [
+    ['<#call1>', '`Ilimitado`', '`30 dias`', '`Não`', '<t:3000:R>'],
+    ['<#call1>', '`5`', '`1 hora`', '`Sim`', '<t:3000:R>'],
+    ['<#call1>', '`Ilimitado`', '`Permanente`', '`Não`', '`Nunca`'],
+  ]);
 });

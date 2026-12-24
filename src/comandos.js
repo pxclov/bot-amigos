@@ -128,8 +128,8 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
     try {
       await enviarLog({
         title: 'Limpeza de mensagens', color: 0x5865f2,
+        usuario: { id: mensagem.author.id, user: mensagem.author },
         fields: [
-          { name: 'Membro', value: `<@${mensagem.author.id}>\nID: ${mensagem.author.id}` },
           { name: 'Canal', value: `<#${canal.id}>` },
           { name: 'Mensagens apagadas', value: String(totalApagadas) },
           { name: 'Comando', value: comando },

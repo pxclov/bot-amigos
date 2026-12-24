@@ -13,14 +13,14 @@ testar('ícones reutilizam emojis existentes, toleram falhas e preservam conteú
   return {id:String(criados.length+1),name:dados.name};
  }}}};
  await prepararIconesBot(cliente,(...erro)=>erros.push(erro));
- verificar.equal(criados.length,10);verificar.equal(erros.length,1);
+ verificar.equal(criados.length,13);verificar.equal(erros.length,1);
  verificar.match(mensagemComIcone('Backup ativado','backup'),/^<:amigos_backup_v1:/);
  verificar.equal(mensagemComIcone('Falha','aviso'),'⚠️ Falha');
  const texto='x'.repeat(2000);verificar.equal(mensagemComIcone(texto,'backup'),texto);
- const dados={title:'Membro entrou no servidor',color:123,fields:[{name:'Membro',value:'teste'}]};
+ const dados={title:'Membro entrou',color:123,fields:[{name:'Membro',value:'teste'}]};
  const log=logComIcone(dados,'entrada');
  verificar.equal(log.author.name,dados.title);verificar.match(log.author.icon_url,/\/1.png$/);
- verificar.deepEqual(log.fields,dados.fields);verificar.equal(dados.title,'Membro entrou no servidor');
+ verificar.deepEqual(log.fields,dados.fields);verificar.equal(dados.title,'Membro entrou');
  verificar.doesNotThrow(()=>new EmbedBuilder(log).toJSON());
  verificar.match(logComIcone({title:'Bot offline'},'status').author.icon_url,/\.png$/);
  await prepararIconesBot(cliente,(...erro)=>erros.push(erro));verificar.equal(criados.filter(c=>c.name==='amigos_entrada_v1').length,0);

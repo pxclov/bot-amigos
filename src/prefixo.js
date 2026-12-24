@@ -8,9 +8,9 @@ import { criarComandoInstagram } from './instagram-comando.js';
 export const PREFIXO = 'r!';
 const COMANDOS = [criarComandoBan(), criarComandoFalar(), criarComandoMatch(),
   ...criarComandosBackup(), criarComandoInstagram()].map(comando => comando.toJSON());
-const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'saldo', 'cargo', 'nuke']);
+const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'saldo', 'cargo', 'nuke', 'canais']);
 const AJUDA = '**reffgirls — comandos**\n'
-  + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` (administradores)\n'
+  + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` · `r!canais` (administradores)\n'
   + '`r!backup #canal true` · `r!backup #canal false` · `r!backup pagina:2`\n'
   + '`r!backupgeral ID_DA_CATEGORIA` · `r!recuperar` · `r!recuperar ID_DO_BACKUP`\n'
   + '`r!ig legenda` + anexos (quando configurado)\n'
@@ -131,7 +131,7 @@ export function criarRespostaMensagem(mensagem, comando, opcoes) {
 }
 
 export function criarManipuladorPrefixo({ configuracao, executar, registrarErro, comandosExtras = [] }) {
-  const esquemas = new Map([...COMANDOS, ...comandosExtras, { name: 'nuke' }].map(item => [item.name, item]));
+  const esquemas = new Map([...COMANDOS, ...comandosExtras, { name: 'nuke' }, { name: 'canais' }].map(item => [item.name, item]));
   return async mensagem => {
     if (mensagem.guildId !== configuracao.idServidor || mensagem.author.bot || mensagem.webhookId) return;
     const correspondencia = /^r!([^\s]+)(?:\s+([\s\S]*))?$/i.exec(mensagem.content.trim());

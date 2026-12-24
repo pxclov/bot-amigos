@@ -65,8 +65,8 @@ testar('ambos os comandos sem barra removem apenas mensagens próprias e o coman
     verificar.deepEqual([...cenario.apagadas].sort(), ['1', '1000', '3', '5', '7']);
     verificar.ok([...cenario.historico.values()].every(mensagem => mensagem.author.id === 'outro'));
     verificar.equal(cenario.registros[0].categoria, 'limpeza');
-    verificar.equal(cenario.registros[0].dados.fields[2].value, '5');
-    verificar.equal(cenario.registros[0].dados.fields[3].value, conteudo.trim().toLowerCase().replace(/^r!/, ''));
+    verificar.equal(cenario.registros[0].dados.fields[1].value, '5');
+    verificar.equal(cenario.registros[0].dados.fields[2].value, conteudo.trim().toLowerCase().replace(/^r!/, ''));
     verificar.equal(cenario.avisos.length, 0);
   }
 });
@@ -145,7 +145,7 @@ testar('mensagem já apagada não interrompe a limpeza', async () => {
   cenario.adicionarMensagem(1, 'autor', 90).delete = async () => { throw Object.assign(new Error('Já apagada'), { code: 10008 }); };
   await cenario.executar(cenario.comando);
   verificar.equal(cenario.erros.length, 0);
-  verificar.equal(cenario.registros[0].dados.fields[2].value, '1');
+  verificar.equal(cenario.registros[0].dados.fields[1].value, '1');
 });
 
 testar('lote que ultrapassou 14 dias é apagado individualmente', async () => {
@@ -162,7 +162,7 @@ testar('funciona sem exclusão em lote e mantém o escopo no canal recebido', as
   cenario.canal.id = 'thread';
   await cenario.executar(cenario.comando);
   verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
-  verificar.equal(cenario.registros[0].dados.fields[1].value, '<#thread>');
+  verificar.equal(cenario.registros[0].dados.fields[0].value, '<#thread>');
 });
 
 testar('preserva avisos do sistema e a mensagem de abertura de uma thread', async () => {
@@ -182,8 +182,8 @@ testar('eliefi só pode ser usado pelos dois IDs autorizados e limpa as própria
     const cenario = prepararCenario({ idAutor, quantidade: 4 });
     await cenario.executar({ ...cenario.comando, content: ' ELIEFI ' });
     verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
-    verificar.equal(cenario.registros[0].dados.fields[3].value, 'eliefi');
-    verificar.equal(cenario.registros[0].dados.fields[4].name, 'Bloqueio de limpeza');
+    verificar.equal(cenario.registros[0].dados.fields[2].value, 'eliefi');
+    verificar.equal(cenario.registros[0].dados.fields[3].name, 'Bloqueio de limpeza');
     verificar.equal(cenario.registros[0].categoria, 'limpeza');
   }
   const cenario = prepararCenario({ quantidade: 4 });

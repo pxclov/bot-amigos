@@ -1,6 +1,7 @@
 import { EmbedBuilder, Events, PermissionFlagsBits, MessageFlags } from 'discord.js';
 import { criarCliente } from './cliente.js';
-import { prepararIconesBot, logComIcone } from './icones.js';
+import { prepararIconesBot } from './icones.js';
+import { montarLog } from './logs-visual.js';
 import { lerConfiguracao, VARIAVEIS_CANAIS_LOGS } from './config.js';
 import { obterCanalTexto, validarCanais } from './canais.js';
 import { criarManipuladores } from './events.js';
@@ -14,8 +15,11 @@ import { criarManipuladorFalar, registrarComandoFalar } from './falar.js';
 import { criarManipuladorMatch, registrarComandoMatch } from './match.js';
 import { criarBackup, criarDadosBackup } from './backup.js';
 import { criarBackupMensagens } from './backup-mensagens.js';
+import { ligarOvocoins } from './ovocoins-ligar.js';
+import { criarComandosOvocoins } from './ovocoins-comandos.js';
 import { criarManipuladorPrefixo, removerComandosBarra } from './prefixo.js';
 import { criarManipuladorNuke } from './nuke.js';
+import { criarGestorCanais } from './criar-canais.js';
 
 let configuracao;
 let bloqueios;
@@ -43,7 +47,7 @@ async function enviarLog(dados, categoria = 'moderacao') {
   if (!idCanal) return;
   const canal = await obterCanalTexto(cliente, configuracao.idServidor, idCanal, VARIAVEIS_CANAIS_LOGS[categoria] ?? 'ID_CANAL_STATUS');
   await canal.send({
-    embeds: [new EmbedBuilder(logComIcone(dados, categoria)).setTimestamp().setFooter({ text: 'Logs do servidor' })],
+    embeds: [new EmbedBuilder(montarLog(dados, categoria, canal.guild)).setTimestamp()],
     allowedMentions: { parse: [] },
   });
 }
@@ -59,6 +63,8 @@ async function validarServidor() {
   }
   if (Object.values(configuracao.idsCanaisLogs).some(Boolean) && !membroBot.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
   await validarCanais({ cliente, servidor, membroBot, configuracao, registrarErro });
+  const semCanal = await gestorCanais.reaproveitar(servidor, membroBot);
+  if (semCanal.length) console.log(`Sem canal disponível: ${semCanal.join(', ')}. Use r!canais no Discord para criar os que faltam.`);
 }
 
 const manipuladores = criarManipuladores({ configuracao, enviarLog, registrarErro });
@@ -70,30 +76,36 @@ const mensagensBackup = criarBackupMensagens({ pasta: resolve(`dados/mensagens-$
 const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, mensagens: mensagensBackup });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
 const aoNuke = criarManipuladorNuke({ configuracao, registrarErro });
+const gestorCanais = criarGestorCanais({ configuracao, registrarErro, ligarInstagram: () => instagram.preparar(cliente) });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {
   cliente.on(evento, (...argumentos) => {
     Promise.resolve().then(() => manipulador(...argumentos)).catch(erro => registrarErro(evento, erro));
   });
 }
+const ovocoins = ligarOvocoins({ cliente, configuracao, observarEvento, registrarErro });
 observarEvento(Events.GuildMemberAdd, manipuladores.aoEntrarMembro);
 observarEvento(Events.GuildMemberUpdate, manipuladores.aoAtualizarMembro);
 observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
+observarEvento(Events.InviteCreate, manipuladores.aoCriarConvite);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
 observarEvento(Events.MessageCreate, mensagensBackup.guardar);
 observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(mensagem));
 observarEvento(Events.MessageCreate, aoReceberComando);
 async function executarComando(interacao) {
   if (interacao.isChatInputCommand() && interacao.commandName === 'nuke') { await aoNuke(interacao); return; }
+  if (interacao.isChatInputCommand() && interacao.commandName === 'canais') { await gestorCanais.aoExecutar(interacao); return; }
   if (await backup.aoInteragir(interacao)) return;
+  if (await ovocoins.aoInteragir(interacao)) return;
   if (interacao.isChatInputCommand() && interacao.commandName === 'match') { await aoMatch(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'falar') { await aoFalar(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'ban') await aoBanir(interacao);
   else if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
   else await instagram.aoInteragir(interacao);
 }
-observarEvento(Events.MessageCreate, criarManipuladorPrefixo({ configuracao, executar: executarComando, registrarErro }));
+observarEvento(Events.MessageCreate, criarManipuladorPrefixo({ configuracao, executar: executarComando, registrarErro,
+  comandosExtras: configuracao.ovocoinsAtivas ? criarComandosOvocoins().map(comando => comando.toJSON()) : [] }));
 observarEvento(Events.InteractionCreate, async interacao => {
   if (interacao.isChatInputCommand()) {
     await interacao.reply({ content: 'Os comandos agora usam r! no chat. Use r!ajuda.', flags: MessageFlags.Ephemeral });
@@ -121,6 +133,8 @@ cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
     await prepararIconesBot(cliente, registrarErro);
+    // Desligadas, apenas remove r!saldo e r!cargo do servidor.
+    await ovocoins.preparar();
     await registrarComandoBan(cliente, configuracao);
     await registrarComandoFalar(cliente, configuracao);
     await registrarComandoMatch(cliente, configuracao);
@@ -131,6 +145,7 @@ cliente.once(Events.ClientReady, async () => {
       configuracao.idCanalInstagram = null;
       registrarErro('Instagram indisponível nesta execução', erro);
     }
+    console.log(`Ovocoins: ${configuracao.ovocoinsAtivas ? 'opção ligada' : 'desativadas'}`);
     console.log(`reffgirls conectado como ${cliente.user.tag}. Prefixo: r!; cargo automático ${configuracao.idCargoMembro ? 'ativo' : 'desativado'}; logs conforme a configuração.`);
     console.log(`Logs de limpeza: ${configuracao.idsCanaisLogs.limpeza ?? 'desativados'}`);
     console.log(`Logs de mute: ${configuracao.idsCanaisLogs.voz ?? 'desativados'}`);
@@ -140,6 +155,7 @@ cliente.once(Events.ClientReady, async () => {
       .catch(erro => registrarErro('Falha ao enviar aviso de bot online', erro));
   } catch (erro) {
     registrarErro('Falha na configuração do servidor', erro);
+    ovocoins.parar();
     await cliente.destroy();
     process.exitCode = 1;
   }
@@ -150,6 +166,7 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
   process.once(sinal, async () => {
     if (encerrando) return;
     encerrando = true;
+    ovocoins.parar();
     const limite = setTimeout(() => { cliente.destroy(); process.exit(0); }, 5000);
     try { await enviarLog({ title: 'Bot offline', color: 0xed4245, description: 'Encerramento normal do bot.' }, 'status'); }
     catch (erro) { registrarErro('Falha ao avisar encerramento', erro); }

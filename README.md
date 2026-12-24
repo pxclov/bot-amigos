@@ -22,6 +22,7 @@ O prefixo é **`r!`**. Use `r!ajuda` no chat para consultar os comandos. Exemplo
 
 - `r!ban @pessoa motivo do banimento`
 - `r!match @pessoa`
+- `r!canais` — somente administradores; cria os canais de log e de Instagram que faltam e passa a usá-los na hora.
 - `r!nuke` — somente administradores; recria o canal de texto atual com o mesmo nome, categoria e permissões e apaga o histórico original. O canal passa a ter outro ID. Atualize os destinos de logs e Instagram se apontavam para ele; backups existentes continuam recuperáveis pelo ID original.
 - `r!backup #canal true`, `r!backup #canal false`, `r!backup pagina:2`
 - `r!backupgeral ID_DA_CATEGORIA`, `r!recuperar`, `r!recuperar ID_DO_BACKUP`
@@ -73,6 +74,10 @@ O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID t
 
 O terminal confirma a conexão e o canal de moderação recebe uma mensagem de bot online. Para parar, pressione **Ctrl+C**. O processo e o computador precisam permanecer ligados para o bot funcionar; hospedagem não está incluída neste projeto.
 
+## Visual dos logs
+
+Cada log mostra o ícone e o título do evento, a foto do membro e as seções **Usuário**, **Detalhes** e **Responsável** (moderação e convites). O rodapé traz o nome, o ícone do servidor e o horário. Entradas e saídas informam tag, ID, data de criação da conta e total de membros. O formato fica em `src/logs-visual.js`.
+
 ## Destino dos logs
 
 | Variável | Eventos |
@@ -83,7 +88,14 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 | `ID_CANAL_ENTRADA_CALL` | Entrada na call, incluindo chegada após trocar de canal |
 | `ID_CANAL_SAIDA_CALL` | Saída da call, incluindo saída para outro canal |
 | `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
+| `ID_CANAL_CONVITE` | Convites criados, com link, canal, limite de usos, duração e quem criou. O bot precisa de Gerenciar Canais |
 | `ID_CANAL_LIMPEZA` | Conclusão de cl, tomalerda e eliefi, com membro, canal, quantidade apagada, comando e prazo de bloqueio quando aplicável |
+
+### Canais criados pelo bot
+
+Com `ATIVAR_LOGS=true`, os IDs de entrada, saída, entrada e saída de call, moderação e convites são opcionais. Ao iniciar, o bot procura os que estiverem sem ID, ou com ID de um canal apagado, pelos nomes `・entrada`, `・saida`, `・entrada-call`, `・saida-call`, `・bans` e `・convite`. Ele não cria nada ao iniciar: um administrador envia `r!canais` para criar os que faltam. Para o Instagram, o nome é `insta`, com `ATIVAR_INSTAGRAM=true` e `ID_CARGO_INSTAGRAM` preenchido.
+
+Canais existentes nunca são duplicados nem alterados. Os de log criados pelo bot ficam visíveis somente para administradores, na mesma categoria dos outros logs; o do Instagram segue as permissões do servidor. O tópico do canal criado permite reconhecê-lo após renomear ou reiniciar, então não apague esse texto. Mute e limpeza não são criados: exigem um ID.
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
 
@@ -102,6 +114,25 @@ Use **`r!ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 cara
 Quem usa o comando e o bot precisam da permissão **Banir Membros**. O alvo precisa estar abaixo do cargo mais alto de ambos; o dono do servidor pode ignorar a própria hierarquia, mas a do bot continua valendo. Não permite banir a si mesmo, o dono ou o próprio bot. O comando só aceita membros do servidor configurado e preserva suas mensagens anteriores.
 
 O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os demais bans. O bot aparece como executor e o motivo inclui o ID de quem usou `r!ban`, além do motivo informado. Não é gerado um segundo log pelo comando.
+
+## Ovocoins (guardadas, desligadas)
+
+**O sistema está desligado.** O código fica em `src/ovocoins*.js`, sem rodar: não há baús, ganho por call, `r!saldo` nem `r!cargo`, e os saldos em `dados/` não são lidos nem alterados. Para ligar, coloque `ATIVAR_OVOCOINS=true` no `.env`, confira se o canal dos baús ainda existe (ou informe outro em `ID_CANAL_BAUS`) e reinicie o bot. Para desligar de novo, apague a linha ou use `false`; ao reiniciar, o bot remove `r!saldo` e `r!cargo` do servidor. O texto abaixo descreve o funcionamento quando ligado.
+
+- **Call:** cada hora completa acumulada rende **10 ovocoins**. Duas sessões de 30 minutos somam uma hora. Conta qualquer canal de voz, inclusive sozinho, mutado, ensurdecido ou AFK; bots não ganham moedas.
+- **Baús:** aparecem no `・sms` (`1579309049588219905`) em intervalos sorteados entre **30 e 60 minutos**. O primeiro membro a clicar em **Abrir baú** recebe de **5 a 20 ovocoins**. Só há um vencedor; cada baú expira no horário previsto para o próximo.
+- **Saldo:** `r!saldo` mostra, em privado, suas moedas, tempo acumulado e progresso para a próxima recompensa.
+- **Cargo:** `r!cargo nome:Seu nome cor:#E1306C` custa **200 ovocoins**, cria o cargo e o atribui ao comprador. O nome pode ter até 100 caracteres; a cor aceita seis dígitos hexadecimais, com ou sem `#`. É uma compra permanente, limitada a um cargo por membro. O bot não concede permissões, não torna o cargo mencionável e não promove a posição dele. A cor visível do membro depende dos cargos acima; a moderação pode ajustar a posição conforme as regras do servidor.
+
+Para mudar o nome da moeda, coloque `TrocarNomeCoin=nome novo` no `.env` e reinicie o bot. O nome aparece nos baús, em `r!saldo`, em `r!cargo` e no registro de auditoria, com até 30 caracteres; vazio, volta a ser `ovocoins`. Os saldos não mudam.
+
+`ID_CANAL_BAUS` permite trocar o canal de drops. Neste servidor há um destino padrão; em outro, essa variável é obrigatória ao ligar as ovocoins. O bot precisa ver o canal, enviar mensagens e inserir links/embeds. Para entregar cargos, precisa de **Gerenciar Cargos**, com seu cargo acima da última posição. Os comandos ficam disponíveis com prefixo quando a economia está ligada.
+
+Tempo e drops são verificados a cada 30 segundos, portanto a recompensa pode aparecer até 30 segundos depois do prazo. Apenas o tempo observado enquanto o bot está conectado conta; ele não estima tempo offline. Ao iniciar ou reconectar, quem já estiver em call começa a contar a partir desse momento, mantendo o progresso anteriormente salvo. Desligamentos normais salvam o progresso; uma queda abrupta pode perder até o último intervalo não salvo. Após ficar offline, o bot agenda um novo intervalo, sem soltar baús acumulados.
+
+Saldos, tempo, compras e vencedor do baú ficam em `dados/ovocoins-ID_DO_SERVIDOR.json`, fora do Git. **Preserve a pasta `dados` na hospedagem e execute uma única instância do bot.** A moeda é apenas interna ao servidor, sem integração com dinheiro real.
+
+Uma compra interrompida mantém as 200 moedas reservadas e pode ser retomada com `r!cargo`, sem novo débito, ou cancelada com `r!cargo cancelar:true`. O cancelamento remove o cargo incompleto antes de devolver a reserva. Cargos alterados pela moderação exigem revisão da equipe. Uma compra concluída não pode ser reembolsada pelo comando; se a equipe excluir o cargo depois, o bot não o recria automaticamente.
 
 ## Limpar as próprias mensagens
 
