@@ -13,13 +13,13 @@ const AJUDA = '**reffgirls — comandos**\n'
   + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` · `r!canais` (administradores)\n'
   + '`r!backup #canal true` · `r!backup #canal false` · `r!backup pagina:2`\n'
   + '`r!backupgeral ID_DA_CATEGORIA` · `r!recuperar` · `r!recuperar ID_DO_BACKUP`\n'
-  + '`r!ig legenda` + anexos (quando configurado)\n'
+  + '`r!ig` abre o painel para postar no insta (quando configurado)\n'
   + '`r!falar #canal texto` (criador) · `r!cl` · `r!tomalerda` · `r!eliefi`\n'
   + 'Confirmações privadas são enviadas por DM. Permita mensagens diretas deste servidor.';
 
 const USOS = {
   ban: '`r!ban @pessoa motivo`', match: '`r!match @pessoa`', nuke: '`r!nuke`', canais: '`r!canais`',
-  ig: '`r!ig legenda`, com a foto, o GIF ou o vídeo anexado à mesma mensagem',
+  ig: '`r!ig`',
   falar: '`r!falar #canal texto`', backup: '`r!backup #canal true`', backupgeral: '`r!backupgeral ID_DA_CATEGORIA`',
   recuperar: '`r!recuperar ID_DO_BACKUP`', cargo: '`r!cargo nome:Seu nome cor:#E1306C`', saldo: '`r!saldo`',
 };
@@ -72,7 +72,7 @@ export async function interpretarArgumentos(esquema, texto, mensagem) {
   for (const opcao of opcoes) {
     let valor = opcao.type === 11 ? anexos[anexo++] : valores.get(opcao.name);
     if (valor == null || valor === '') {
-      if (opcao.required) throw new ErroArgumento(opcao.type === 11 ? 'Falta anexar um arquivo à mensagem do comando.' : `Falta informar ${opcao.name}.`);
+      if (opcao.required) throw new ErroArgumento(`Falta informar ${opcao.name}.`);
       valores.delete(opcao.name);
       continue;
     }

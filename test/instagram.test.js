@@ -94,10 +94,10 @@ testar('card contém ícone e autor no topo, mídia e os três botões dentro do
   verificar.deepEqual(resposta.allowedMentions, { parse: [] });
 });
 
-testar('/ig registra uma mídia obrigatória, legenda limitada e até dez mídias', async () => {
+testar('/ig registra mídia opcional, legenda limitada e até dez mídias', async () => {
   const comando = criarComandoInstagram().toJSON();
   verificar.equal(comando.name, 'ig');
-  verificar.equal(comando.options[0].required, true);
+  verificar.equal(comando.options[0].required, false);
   verificar.equal(comando.options[0].type, 11);
   verificar.equal(comando.options[1].max_length, 2000);
   verificar.equal(comando.options.filter(opcao => opcao.type === 11).length, 10);

@@ -108,7 +108,6 @@ test('erro de argumento explica o que falta; erro interno não culpa os argument
     assert.equal(envios.length, 1);
     return envios[0];
   };
-  assert.match(await enviar('r!ig minha legenda'), /Falta anexar um arquivo[^]*r!ig legenda/);
   assert.match(await enviar('r!ban'), /Falta informar usuario[^]*r!ban @pessoa/);
   assert.match(await enviar('r!canais agora'), /não leva nada depois do nome[^]*`r!canais`/);
   const desconhecido = { users: { fetch: async () => { throw Object.assign(new Error('Unknown User'), { code: 10013 }); } } };

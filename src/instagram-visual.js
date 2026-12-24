@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder,
-  MediaGalleryItemBuilder, MessageFlags, SeparatorBuilder, TextDisplayBuilder } from 'discord.js';
+  MediaGalleryItemBuilder, MessageFlags, SeparatorBuilder, StringSelectMenuBuilder, TextDisplayBuilder } from 'discord.js';
 
 export const COR_INSTAGRAM = 0xe1306c;
 const ICONES_PADRAO = { instagram: '📷', curtir: '🤍', curtido: '❤️', favoritar: '⭐', favoritado: '⭐', configurar: '🔨' };
@@ -12,6 +12,27 @@ export function criarBotaoInstagram(acao, idPostagem, rotulo, estilo = ButtonSty
   const botao = new ButtonBuilder().setCustomId(`ig:${acao}:${idPostagem}`).setLabel(rotulo).setStyle(estilo);
   if (icone) botao.setEmoji(icone);
   return botao;
+}
+
+// O número da versão muda o ID do menu: o Discord só limpa a opção escolhida quando o ID é outro.
+export function criarPainelInstagram({ id, versao = 0, etapa, texto, legenda }, icones = {}) {
+  const logo = icones.instagram ? `<:${icones.instagram.name}:${icones.instagram.id}>` : ICONES_PADRAO.instagram;
+  const painel = new ContainerBuilder().setAccentColor(COR_INSTAGRAM)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${logo} Nova postagem\n${texto}`));
+  if (legenda) {
+    painel.addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Legenda:**\n${legenda}`));
+  }
+  if (etapa === 'legenda') {
+    painel.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder().setCustomId(`ig:painel:${id}:${versao}`).setPlaceholder('Selecione uma opção').addOptions(
+        { label: 'Escrever legenda', value: 'legenda', emoji: '✏️', description: 'Abre uma caixa de texto. Pode deixar em branco.' },
+        { label: 'Postar sem legenda', value: 'sem', emoji: '📷', description: 'Vai direto para a foto ou o vídeo.' },
+        { label: 'Cancelar', value: 'cancelar', emoji: '❌', description: 'Desiste da postagem.' },
+      )));
+  } else if (etapa === 'midia') {
+    painel.addActionRowComponents(new ActionRowBuilder().addComponents(criarBotaoInstagram('desistir', id, 'Cancelar')));
+  }
+  return { components: [painel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 
 export function criarCardInstagram(postagem, icones = {}) {

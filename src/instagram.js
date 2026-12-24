@@ -1,11 +1,17 @@
 import { ActionRowBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { criarBotaoInstagram, criarCardInstagram, iconeInstagram } from './instagram-visual.js';
+import { criarRascunhosInstagram } from './instagram-painel.js';
 import { prepararIconesInstagram } from './instagram-icones.js';
 import { registrarComandoInstagram } from './instagram-comando.js';
 
 const EXTENSOES = /\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i;
 
-export function criarInstagram({ configuracao, dados, registrarErro }) {
+// O aviso pode ser mostrado a quem está postando; as demais falhas só vão para o terminal.
+function erroComAviso(aviso) {
+  return Object.assign(new Error(aviso), { aviso });
+}
+
+export function criarInstagram({ configuracao, dados, registrarErro, prazoPainel }) {
   let icones = {};
   const publicando = new Set();
   const filas = new Map();
@@ -44,6 +50,54 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
     }
   }
 
+  async function temCargo(servidor, idUsuario) {
+    const membro = await servidor.members.fetch({ user: idUsuario, force: true });
+    return Boolean(configuracao.idCargoInstagram) && membro.roles.cache.has(configuracao.idCargoInstagram);
+  }
+
+  const avisoCargo = () => `Somente membros com o cargo <@&${configuracao.idCargoInstagram}> podem usar r!ig.`;
+
+  async function publicar({ idOrigem, servidor, idAutor, anexos, legenda }) {
+    const canal = await servidor.channels.fetch(configuracao.idCanalInstagram);
+    if (!canal || canal.guildId !== configuracao.idServidor || canal.type !== ChannelType.GuildText) {
+      throw new Error('O destino do Instagram precisa ser um canal de texto deste servidor.');
+    }
+    if (anexos.length > 10 || anexos.some(anexo => !EXTENSOES.test(anexo.name)
+      || (anexo.contentType && !/^(image|video)\//.test(anexo.contentType)))) {
+      throw erroComAviso('Envie até 10 fotos, GIFs ou vídeos (PNG, JPG, WebP, GIF, MP4, WebM ou MOV).');
+    }
+    if (legenda.length > 2000) throw erroComAviso('A legenda pode ter até 2.000 caracteres.');
+    const limite = 10 * 1024 * 1024;
+    if (anexos.some(anexo => anexo.size > limite) || anexos.reduce((soma, anexo) => soma + anexo.size, 0) > 100 * 1024 * 1024) {
+      throw erroComAviso('Cada arquivo pode ter até 10 MB. Envie um arquivo menor.');
+    }
+    const postagem = {
+      idMensagem: idOrigem, idOrigem, idAutor,
+      idServidor: configuracao.idServidor, idCanal: canal.id,
+      legenda, curtidas: [], favoritos: [],
+      midias: anexos.map((anexo, indice) => ({
+        nome: `ig-${idOrigem}-${indice}.${anexo.name.match(EXTENSOES)[1].toLowerCase()}`,
+        descricao: `Mídia ${indice + 1} da postagem`, spoiler: Boolean(anexo.spoiler),
+      })),
+    };
+    // Reenvia os anexos para a postagem no canal de destino.
+    const enviada = await canal.send({ ...criarCardInstagram(postagem, icones),
+      files: anexos.map((anexo, indice) => ({ attachment: anexo.url, name: postagem.midias[indice].nome })),
+    });
+    try {
+      postagem.idMensagem = enviada.id;
+      await enviada.edit(criarCardInstagram(postagem, icones));
+      dados.salvar(postagem);
+    } catch (erro) {
+      try { await enviada.delete(); } catch (falha) { registrarErro('Falha ao remover publicação incompleta', falha); }
+      throw erro;
+    }
+    return postagem;
+  }
+
+  const rascunhos = criarRascunhosInstagram({ configuracao, registrarErro, temCargo, avisoCargo, publicar,
+    obterIcones: () => icones, prazo: prazoPainel });
+
   async function mostrarFavoritos(interacao, paginaSolicitada) {
     const favoritos = dados.listar().filter(postagem => postagem.idServidor === interacao.guildId
       && postagem.idCanal === configuracao.idCanalInstagram && postagem.favoritos.includes(interacao.user.id)).reverse();
@@ -75,15 +129,15 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
         await responder(interacao, 'O r!ig só está disponível no servidor configurado.');
         return;
       }
+      const primeiroAnexo = interacao.options.getAttachment('midia');
+      if (!primeiroAnexo) { await rascunhos.abrir(interacao); return true; }
       if (publicando.has(interacao.id)) return;
       publicando.add(interacao.id);
-      let enviada;
       let registrada = false;
       try {
         await interacao.deferReply({ flags: MessageFlags.Ephemeral });
-        const membro = await interacao.guild.members.fetch({ user: interacao.user.id, force: true });
-        if (!configuracao.idCargoInstagram || !membro.roles.cache.has(configuracao.idCargoInstagram)) {
-          await interacao.editReply({ content: `Somente membros com o cargo <@&${configuracao.idCargoInstagram}> podem usar r!ig.`, allowedMentions: { parse: [] } });
+        if (!await temCargo(interacao.guild, interacao.user.id)) {
+          await interacao.editReply({ content: avisoCargo(), allowedMentions: { parse: [] } });
           return;
         }
         const existente = dados.listar().find(postagem => postagem.idOrigem === interacao.id);
@@ -91,48 +145,17 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
           await interacao.editReply({ content: `Postagem já publicada: https://discord.com/channels/${existente.idServidor}/${existente.idCanal}/${existente.idMensagem}` });
           return;
         }
-        const anexos = [interacao.options.getAttachment('midia', true)];
+        const anexos = [primeiroAnexo];
         for (let indice = 2; indice <= 10; indice++) {
           const anexo = interacao.options.getAttachment(`midia${indice}`);
           if (anexo) anexos.push(anexo);
         }
-        const legenda = interacao.options.getString('legenda') ?? '';
-        const canal = await interacao.guild.channels.fetch(configuracao.idCanalInstagram);
-        if (!canal || canal.guildId !== configuracao.idServidor || canal.type !== ChannelType.GuildText) {
-          throw new Error('O destino do Instagram precisa ser um canal de texto deste servidor.');
-        }
-        if (anexos.length > 10 || anexos.some(anexo => !EXTENSOES.test(anexo.name)
-          || (anexo.contentType && !/^(image|video)\//.test(anexo.contentType)))) {
-          throw new Error('Envie até 10 fotos, GIFs ou vídeos (PNG, JPG, WebP, GIF, MP4, WebM ou MOV).');
-        }
-        if (legenda.length > 2000) throw new Error('A legenda pode ter até 2.000 caracteres.');
-        const limite = 10 * 1024 * 1024;
-        if (anexos.some(anexo => anexo.size > limite) || anexos.reduce((soma, anexo) => soma + anexo.size, 0) > 100 * 1024 * 1024) {
-          throw new Error('Os arquivos ultrapassam o limite de reenvio do bot. Envie arquivos menores.');
-        }
-        const postagem = {
-          idMensagem: interacao.id, idOrigem: interacao.id, idAutor: interacao.user.id,
-          idServidor: interacao.guildId, idCanal: canal.id,
-          legenda, curtidas: [], favoritos: [],
-          midias: anexos.map((anexo, indice) => ({
-            nome: `ig-${interacao.id}-${indice}.${anexo.name.match(EXTENSOES)[1].toLowerCase()}`,
-            descricao: `Mídia ${indice + 1} da postagem`, spoiler: Boolean(anexo.spoiler),
-          })),
-        };
-        // Reenvia os anexos do comando para a postagem no canal de destino.
-        enviada = await canal.send({ ...criarCardInstagram(postagem, icones),
-          files: anexos.map((anexo, indice) => ({ attachment: anexo.url, name: postagem.midias[indice].nome })),
-        });
-        postagem.idMensagem = enviada.id;
-        await enviada.edit(criarCardInstagram(postagem, icones));
-        dados.salvar(postagem);
+        const postagem = await publicar({ idOrigem: interacao.id, servidor: interacao.guild, idAutor: interacao.user.id,
+          anexos, legenda: interacao.options.getString('legenda') ?? '' });
         registrada = true;
         await interacao.editReply({ content: `Postagem publicada: https://discord.com/channels/${postagem.idServidor}/${postagem.idCanal}/${postagem.idMensagem}` });
       } catch (erro) {
         registrarErro('Falha ao publicar no Instagram', erro);
-        if (enviada && !registrada) {
-          try { await enviada.delete(); } catch (falha) { registrarErro('Falha ao remover publicação incompleta', falha); }
-        }
         try {
           const content = registrada
             ? 'A postagem foi publicada, mas houve uma falha na confirmação. Confira o canal de IG antes de tentar novamente.'
@@ -146,6 +169,7 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
 
     async aoInteragir(interacao) {
       if (interacao.guildId !== configuracao.idServidor || !interacao.customId?.startsWith('ig:')) return;
+      if (await rascunhos.aoInteragir(interacao)) return;
       if (!interacao.isButton() && !interacao.isModalSubmit()) return;
       if (!configuracao.idCanalInstagram) { await responder(interacao, 'O Instagram está desativado neste servidor.'); return; }
       const [, acao, id] = interacao.customId.split(':');
@@ -229,6 +253,8 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
         catch (falha) { registrarErro('Falha ao responder à interação', falha); }
       }
     },
+
+    aoReceberMensagem: rascunhos.aoReceberMensagem,
 
     aoExcluirMensagem(mensagem) {
       return enfileirar(mensagem.id, async () => dados.remover(mensagem.id));

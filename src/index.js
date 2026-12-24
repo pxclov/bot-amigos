@@ -92,6 +92,7 @@ observarEvento(Events.InviteCreate, manipuladores.aoCriarConvite);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
 observarEvento(Events.MessageCreate, mensagensBackup.guardar);
 observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(mensagem));
+observarEvento(Events.MessageCreate, instagram.aoReceberMensagem);
 observarEvento(Events.MessageCreate, aoReceberComando);
 async function executarComando(interacao) {
   if (interacao.isChatInputCommand() && interacao.commandName === 'nuke') { await aoNuke(interacao); return; }
