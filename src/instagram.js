@@ -153,6 +153,9 @@ export function criarInstagram({ configuracao, dados, registrarErro, prazoPainel
         const postagem = await publicar({ idOrigem: interacao.id, servidor: interacao.guild, idAutor: interacao.user.id,
           anexos, legenda: interacao.options.getString('legenda') ?? '' });
         registrada = true;
+        // Só depois de publicada e salva a mídia sai do canal de origem.
+        try { await interacao.mensagemComando?.delete(); }
+        catch (erro) { if (erro.code !== 10008) registrarErro('Falha ao apagar a mídia já publicada', erro); }
         await interacao.editReply({ content: `Postagem publicada: https://discord.com/channels/${postagem.idServidor}/${postagem.idCanal}/${postagem.idMensagem}` });
       } catch (erro) {
         registrarErro('Falha ao publicar no Instagram', erro);

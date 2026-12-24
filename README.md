@@ -27,11 +27,11 @@ O prefixo é **`r!`**. Use `r!ajuda` no chat para consultar os comandos. Exemplo
 - `r!backup #canal true`, `r!backup #canal false`, `r!backup pagina:2`
 - `r!backupgeral ID_DA_CATEGORIA`, `r!recuperar`, `r!recuperar ID_DO_BACKUP`
 - `r!ig` abre o painel de postagem: escolha a legenda e depois mande a foto, o GIF ou o vídeo no chat.
-- `r!falar #canal texto` (criador), `r!cl`, `r!tomalerda`, `r!eliefi`.
+- `r!falar #canal texto` (contas autorizadas), `r!cl`, `r!tomalerda`, `r!eliefi`.
 
 Também aceita opções nomeadas, como `r!backup canal:#canal guardar:false`. Use aspas para valores de várias palavras antes de outras opções. Os comandos antigos sem prefixo de limpeza continuam compatíveis.
 
-**Respostas privadas vão por DM**, pois mensagens comuns não têm respostas efêmeras. Permita mensagens diretas dos membros deste servidor. Se a DM não puder ser aberta, uma ação administrativa não será iniciada; o `r!ig` funciona mesmo assim e confirma no chat. Quando falta algo no comando, o bot diz o que falta e mostra um exemplo. Match e ajuda aparecem no chat; botões e formulários do Instagram continuam funcionando. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
+**As respostas são privadas**: o bot apaga a mensagem do comando e mostra um botão; ao clicar, só quem enviou o comando vê a resposta, e o botão some. O comando só é executado depois do clique, e o botão expira em 5 minutos (o Discord só permite mensagem privada em resposta a um clique). `r!ban`, `r!falar` e `r!backupgeral` enviados sozinhos abrem um formulário para preencher. Cada comando continua conferindo as próprias permissões. Se a resposta privada se perder (canal apagado pelo `r!nuke` ou mais de 15 minutos de espera), a confirmação vai por DM. Quando falta algo no comando, o bot diz o que falta e mostra um exemplo. O resultado do `r!match` aparece no chat para todos; botões e formulários do Instagram continuam funcionando. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
 
 O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID também no painel da hospedagem. Até informar os novos cargos e canais, use `ATIVAR_CARGO_AUTOMATICO=false`, `ATIVAR_LOGS=false` e `ATIVAR_INSTAGRAM=false`. Para ativar, preencha os IDs correspondentes e mude as opções para `true`. O arquivo `.env` local não é enviado ao GitHub; variáveis da hospedagem têm prioridade.
 
@@ -109,7 +109,7 @@ As variáveis de ambiente agora usam nomes em português. Ao atualizar uma insta
 
 ## Banir um membro
 
-Use **`r!ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). A confirmação é enviada por DM.
+Use **`r!ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). Enviar só `r!ban` abre um formulário. A confirmação aparece somente para quem usou o comando.
 
 Quem usa o comando e o bot precisam da permissão **Banir Membros**. O alvo precisa estar abaixo do cargo mais alto de ambos; o dono do servidor pode ignorar a própria hierarquia, mas a do bot continua valendo. Não permite banir a si mesmo, o dono ou o próprio bot. O comando só aceita membros do servidor configurado e preserva suas mensagens anteriores.
 
@@ -138,7 +138,7 @@ Uma compra interrompida mantém as 200 moedas reservadas e pode ser retomada com
 
 Envie **apenas** `r!cl` ou `r!tomalerda` (também aceita `cl` e `tomalerda`) em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens, exceto durante um bloqueio do `eliefi`; as mensagens de outras pessoas são preservadas.
 
-O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e remove as mensagens do autor anteriores ao comando, além do próprio comando. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
+O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e remove as mensagens do autor anteriores ao comando, além do próprio comando. A mensagem com `cl` ou `tomalerda` é a primeira a sumir, mesmo se a limpeza demorar, falhar, estiver bloqueada ou já estiver em andamento; a de `eliefi` some no fim da limpeza. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
 
 Avisos gerados pelo Discord e a mensagem de abertura de uma thread são preservados. Em tópicos, envie o comando como uma resposta, não como a publicação inicial.
 
@@ -158,7 +158,7 @@ Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recar
 
 O Instagram fica desativado até configurar os IDs do reffgirls. Para ativar, defina `ATIVAR_INSTAGRAM=true` e informe os novos IDs. `ID_CANAL_INSTAGRAM` permite escolher outro canal. Configure o novo cargo autorizado em `ID_CARGO_INSTAGRAM`. Em outros servidores, preencha as duas variáveis para ativar o recurso.
 
-Para publicar, envie **`r!ig`** no canal de comandos (ou em outro canal do servidor que permita comandos). O bot abre um painel: em **Escrever legenda** a pessoa preenche a caixa ou a deixa em branco e envia; **Postar sem legenda** pula essa parte. Depois ela manda a foto, o GIF ou o vídeo no mesmo chat, e o bot publica e mostra o link no painel. Só quem abriu o painel pode usá-lo, e cada etapa expira em 5 minutos. Um painel aberto não sobrevive ao reinício do bot; basta enviar `r!ig` de novo. Também é possível anexar a mídia direto na mensagem `r!ig legenda`, sem painel, com a confirmação por DM ou no chat. A publicação vai sempre para o canal de Instagram. Somente membros com o cargo autorizado podem publicar, mesmo que sejam administradores. O bot consulta o cargo atual no Discord a cada publicação. A legenda é opcional e tem até 2.000 caracteres. Para uma galeria, anexe de 2 a 10 arquivos à mesma mensagem. Sem um painel aberto, mensagens comuns com anexos não viram postagem. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
+Para publicar, envie **`r!ig`** no canal de comandos (ou em outro canal do servidor que permita comandos). O bot responde com o botão **Abrir painel**; ao clicar, o painel aparece somente para a pessoa, e o `r!ig` e o botão saem do chat (o Discord só permite mensagem privada em resposta a um clique). No painel, em **Escrever legenda** a pessoa preenche a caixa ou a deixa em branco e envia; **Postar sem legenda** pula essa parte. Depois ela manda a foto, o GIF ou o vídeo no mesmo chat, e o bot publica, apaga a mensagem com a mídia do chat de origem e mostra o link no painel. Se a publicação falhar, a mídia não é apagada. Só quem abriu o painel pode usá-lo, e cada etapa expira em 5 minutos. Um painel aberto não sobrevive ao reinício do bot; basta enviar `r!ig` de novo. Também é possível anexar a mídia direto na mensagem `r!ig legenda`, sem painel, com a confirmação por DM ou no chat. A publicação vai sempre para o canal de Instagram. Somente membros com o cargo autorizado podem publicar, mesmo que sejam administradores. O bot consulta o cargo atual no Discord a cada publicação. A legenda é opcional e tem até 2.000 caracteres. Para uma galeria, anexe de 2 a 10 arquivos à mesma mensagem. Sem um painel aberto, mensagens comuns com anexos não viram postagem. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
 
 O card usa a cor `#E1306C`, ícone de Instagram rosa e `Post by @autor` no topo, mídia no centro e três botões dentro do card:
 
@@ -207,9 +207,9 @@ Os testes locais simulam eventos sem precisar do token. Depois de configurar, co
 
 O canal 1579392779799232614 recebe avisos de início e encerramento normal; quedas abruptas não permitem aviso de offline. ID_CANAL_STATUS permite alterar esse destino.
 
-## Mensagens do criador
+## Mensagens pelo bot
 
-Use r!falar canal:#canal mensagem:texto. Somente o usuário 1338565354267607182 pode enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
+Use r!falar canal:#canal mensagem:texto. Enviar só r!falar abre um formulário. Somente os usuários 1338565354267607182 e 682723079079854124 podem enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
 
 
 ## Match

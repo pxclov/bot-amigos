@@ -1,9 +1,10 @@
 import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
 export const ID_CRIADOR = '1338565354267607182';
+const IDS_AUTORIZADOS = new Set([ID_CRIADOR, '682723079079854124']);
 
 export function criarComandoFalar() {
-  return new SlashCommandBuilder().setName('falar').setDescription('Enviar uma mensagem pelo bot (somente o criador)')
+  return new SlashCommandBuilder().setName('falar').setDescription('Enviar uma mensagem pelo bot (somente contas autorizadas)')
     .addChannelOption(opcao => opcao.setName('canal').setDescription('Canal de destino').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addStringOption(opcao => opcao.setName('mensagem').setDescription('Texto que o bot vai publicar').setMinLength(1).setMaxLength(2000).setRequired(true));
 }
@@ -19,8 +20,8 @@ export function criarManipuladorFalar({ configuracao, registrarErro }) {
     if (!interacao.isChatInputCommand() || interacao.commandName !== 'falar') return;
     let enviada;
     try {
-      if (interacao.user.id !== ID_CRIADOR) {
-        await interacao.reply({ content: 'Somente o criador pode usar este comando.', flags: MessageFlags.Ephemeral });
+      if (!IDS_AUTORIZADOS.has(interacao.user.id)) {
+        await interacao.reply({ content: 'Você não tem autorização para usar este comando.', flags: MessageFlags.Ephemeral });
         return;
       }
       if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
@@ -51,7 +52,7 @@ export function criarManipuladorFalar({ configuracao, registrarErro }) {
       try {
         if (interacao.deferred) await interacao.editReply({ content });
         else if (!interacao.replied) await interacao.reply({ content, flags: MessageFlags.Ephemeral });
-      } catch (falha) { registrarErro('Falha ao responder ao criador', falha); }
+      } catch (falha) { registrarErro('Falha ao responder em r!falar', falha); }
     }
   };
 }

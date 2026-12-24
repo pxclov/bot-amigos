@@ -4,8 +4,11 @@ import { criarComandoFalar } from './falar.js';
 import { criarComandoMatch } from './match.js';
 import { criarComandosBackup } from './backup.js';
 import { criarComandoInstagram } from './instagram-comando.js';
+import { criarComandosPrivados } from './comando-privado.js';
 
 export const PREFIXO = 'r!';
+// O resultado do match é para todos; o r!ig tem painel próprio. Os demais respondem só a quem clicou.
+const SEM_BOTAO = new Set(['match', 'ig']);
 const COMANDOS = [criarComandoBan(), criarComandoFalar(), criarComandoMatch(),
   ...criarComandosBackup(), criarComandoInstagram()].map(comando => comando.toJSON());
 const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'saldo', 'cargo', 'nuke', 'canais']);
@@ -14,8 +17,9 @@ const AJUDA = '**reffgirls — comandos**\n'
   + '`r!backup #canal true` · `r!backup #canal false` · `r!backup pagina:2`\n'
   + '`r!backupgeral ID_DA_CATEGORIA` · `r!recuperar` · `r!recuperar ID_DO_BACKUP`\n'
   + '`r!ig` abre o painel para postar no insta (quando configurado)\n'
-  + '`r!falar #canal texto` (criador) · `r!cl` · `r!tomalerda` · `r!eliefi`\n'
-  + 'Confirmações privadas são enviadas por DM. Permita mensagens diretas deste servidor.';
+  + '`r!falar #canal texto` (contas autorizadas) · `r!cl` · `r!tomalerda` · `r!eliefi`\n'
+  + '`r!ban`, `r!falar` e `r!backupgeral` sozinhos abrem um painel para preencher.\n'
+  + 'Clique no botão que aparece: só você vê a resposta.';
 
 const USOS = {
   ban: '`r!ban @pessoa motivo`', match: '`r!match @pessoa`', nuke: '`r!nuke`', canais: '`r!canais`',
@@ -131,7 +135,7 @@ export function criarRespostaMensagem(mensagem, comando, opcoes) {
   return {
     id: mensagem.id, client: mensagem.client, guild: mensagem.guild, guildId: mensagem.guildId,
     channel: mensagem.channel, channelId: mensagem.channelId, user: mensagem.author, member: mensagem.member,
-    commandName: comando, options: opcoes, deferred: false, replied: false,
+    mensagemComando: mensagem, commandName: comando, options: opcoes, deferred: false, replied: false,
     isChatInputCommand: () => true, isButton: () => false,
     async deferReply(dados = {}) {
       privada = Boolean(Number(dados.flags ?? 0) & MessageFlags.Ephemeral);
@@ -154,7 +158,8 @@ export function criarRespostaMensagem(mensagem, comando, opcoes) {
   };
 }
 
-export function criarManipuladorPrefixo({ configuracao, executar, registrarErro, comandosExtras = [] }) {
+export function criarManipuladorPrefixo({ configuracao, executar, registrarErro, comandosExtras = [],
+  privados = criarComandosPrivados({ registrarErro }) }) {
   const esquemas = new Map([...COMANDOS, ...comandosExtras, { name: 'nuke' }, { name: 'canais' }].map(item => [item.name, item]));
   return async mensagem => {
     if (mensagem.guildId !== configuracao.idServidor || mensagem.author.bot || mensagem.webhookId) return;
@@ -164,12 +169,16 @@ export function criarManipuladorPrefixo({ configuracao, executar, registrarErro,
     if (['cl', 'tomalerda', 'eliefi'].includes(nome)) return; // O manipulador de limpeza já atende esses comandos.
     try {
       if (['ajuda', 'help'].includes(nome)) {
-        await mensagem.channel.send({ content: AJUDA, allowedMentions: { parse: [] } });
+        await privados.abrir({ mensagem, nome: 'ajuda', opcoes: {}, executar: interacao => interacao.reply({ content: AJUDA }) });
         return;
       }
       const esquema = esquemas.get(nome);
       if (!esquema) { await mensagem.channel.send({ content: 'Comando desconhecido. Use r!ajuda.', allowedMentions: { parse: [] } }); return; }
-      const opcoes = await interpretarArgumentos(esquema, correspondencia[2] ?? '', mensagem);
+      const texto = correspondencia[2] ?? '';
+      const privado = !SEM_BOTAO.has(nome);
+      const preencher = privado && !texto && esquema.options?.some(opcao => opcao.required);
+      const opcoes = preencher ? null : await interpretarArgumentos(esquema, texto, mensagem);
+      if (privado) { await privados.abrir({ mensagem, nome, esquema, opcoes, executar }); return; }
       await executar(criarRespostaMensagem(mensagem, nome, opcoes));
     } catch (erro) {
       registrarErro(`Falha em r!${nome}`, erro);

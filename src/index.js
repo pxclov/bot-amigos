@@ -18,6 +18,7 @@ import { criarBackupMensagens } from './backup-mensagens.js';
 import { ligarOvocoins } from './ovocoins-ligar.js';
 import { criarComandosOvocoins } from './ovocoins-comandos.js';
 import { criarManipuladorPrefixo, removerComandosBarra } from './prefixo.js';
+import { criarComandosPrivados } from './comando-privado.js';
 import { criarManipuladorNuke } from './nuke.js';
 import { criarGestorCanais } from './criar-canais.js';
 
@@ -105,13 +106,15 @@ async function executarComando(interacao) {
   else if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
   else await instagram.aoInteragir(interacao);
 }
-observarEvento(Events.MessageCreate, criarManipuladorPrefixo({ configuracao, executar: executarComando, registrarErro,
+const comandosPrivados = criarComandosPrivados({ registrarErro });
+observarEvento(Events.MessageCreate, criarManipuladorPrefixo({ configuracao, executar: executarComando, registrarErro, privados: comandosPrivados,
   comandosExtras: configuracao.ovocoinsAtivas ? criarComandosOvocoins().map(comando => comando.toJSON()) : [] }));
 observarEvento(Events.InteractionCreate, async interacao => {
   if (interacao.isChatInputCommand()) {
     await interacao.reply({ content: 'Os comandos agora usam r! no chat. Use r!ajuda.', flags: MessageFlags.Ephemeral });
     return;
   }
+  if (await comandosPrivados.aoInteragir(interacao)) return;
   await executarComando(interacao);
 });
 observarEvento(Events.MessageDelete, instagram.aoExcluirMensagem);

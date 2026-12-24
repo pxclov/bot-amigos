@@ -14,6 +14,13 @@ export function criarBotaoInstagram(acao, idPostagem, rotulo, estilo = ButtonSty
   return botao;
 }
 
+// Mensagem pública curta: o Discord só permite resposta privada a partir de um clique.
+export function criarConviteInstagram(id, idAutor, icones = {}) {
+  return { content: `<@${idAutor}>, clique para postar. Só você vai ver o painel.`, allowedMentions: { parse: [] },
+    components: [new ActionRowBuilder().addComponents(
+      criarBotaoInstagram('abrir', id, 'Abrir painel', ButtonStyle.Primary, iconeInstagram(icones, 'instagram')))] };
+}
+
 // O número da versão muda o ID do menu: o Discord só limpa a opção escolhida quando o ID é outro.
 export function criarPainelInstagram({ id, versao = 0, etapa, texto, legenda }, icones = {}) {
   const logo = icones.instagram ? `<:${icones.instagram.name}:${icones.instagram.id}>` : ICONES_PADRAO.instagram;

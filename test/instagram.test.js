@@ -115,6 +115,8 @@ testar('/ig publica foto, GIF e vídeo no IG a partir do CMD e confirma em priva
   cenario.mensagem.attachments = new Collection(midias.map(([name, contentType], indice) => [String(indice),
     { name, contentType, size: 1000, url: `https://cdn.discordapp.com/attachments/${name}`, spoiler: indice === 1 }]));
   const { evento, respostas } = cenario.comando();
+  let apagadas = 0;
+  evento.mensagemComando = { delete: async () => { apagadas++; } };
   await cenario.instagram.aoPublicar(evento);
   verificar.equal(cenario.envios[0].files.length, 3);
   const postagem = cenario.dados.obter(ID_POSTAGEM);
@@ -125,6 +127,7 @@ testar('/ig publica foto, GIF e vídeo no IG a partir do CMD e confirma em priva
   verificar.equal(respostas[0].flags, MessageFlags.Ephemeral);
   verificar.match(respostas.at(-1).content, new RegExp(`canal-ig/${ID_POSTAGEM}`));
   verificar.ok(cenario.edicoes[0].components[0].toJSON().components.at(-1).components[0].custom_id.endsWith(ID_POSTAGEM));
+  verificar.equal(apagadas, 1);
   await cenario.instagram.aoPublicar(cenario.comando().evento);
   verificar.equal(cenario.envios.length, 1);
 });

@@ -84,10 +84,20 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
       await avisar(canal, 'Envie o comando de limpeza como uma resposta neste tópico.');
       return;
     }
+    // cl e tomalerda somem na hora, mesmo que a limpeza demore, seja recusada ou já esteja em andamento.
+    let comandoApagado = false;
+    let totalApagadas = 0;
+    if (comando !== 'eliefi') {
+      try {
+        totalApagadas += await apagarMensagem(mensagem);
+        comandoApagado = true;
+      } catch (erro) {
+        registrarErro('Não foi possível apagar a mensagem do comando de limpeza', erro);
+      }
+    }
     const chave = `${canal.id}:${mensagem.author.id}`;
     if (limpezasEmAndamento.has(chave)) return;
     limpezasEmAndamento.add(chave);
-    let totalApagadas;
     let fimBloqueio;
     function verificarAcesso() {
       const fim = bloqueios.obter(mensagem.guildId, canal.id);
@@ -108,9 +118,9 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
       verificarAcesso();
       if (comando === 'eliefi') fimBloqueio = bloqueios.ativar(mensagem.guildId, canal.id);
       // O comando define o limite: mensagens enviadas depois dele ficam para a próxima limpeza.
-      totalApagadas = await limparMensagensDoAutor(canal, mensagem.author.id, mensagem.id, agora, verificarAcesso);
+      totalApagadas += await limparMensagensDoAutor(canal, mensagem.author.id, mensagem.id, agora, verificarAcesso);
       verificarAcesso();
-      totalApagadas += await apagarMensagem(mensagem);
+      if (!comandoApagado) totalApagadas += await apagarMensagem(mensagem);
     } catch (erro) {
       if (erro.code === 'LIMPEZA_BLOQUEADA') {
         await avisar(canal, `A limpeza está bloqueada neste canal para os demais usuários até <t:${Math.ceil(erro.fim / 1000)}:R>, ou até o canal ser apagado e recriado. Novas exclusões foram interrompidas.`);

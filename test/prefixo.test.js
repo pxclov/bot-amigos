@@ -6,6 +6,7 @@ import { criarComandoInstagram } from '../src/instagram-comando.js';
 import { criarComandoFalar } from '../src/falar.js';
 import { criarComandosBackup } from '../src/backup.js';
 import { lerConfiguracao } from '../src/config.js';
+import { criarComandosPrivados } from '../src/comando-privado.js';
 import { interpretarArgumentos, criarRespostaMensagem, criarManipuladorPrefixo, removerComandosBarra } from '../src/prefixo.js';
 
 const alvo = { id: '530971580780511244' };
@@ -53,15 +54,29 @@ test('DM bloqueada falha sem publicar o resultado no canal', async () => {
   m.channel = { send: () => assert.fail('Não publicar resposta privada') };
   await assert.rejects(criarRespostaMensagem(m, 'ban', {}).deferReply({ flags: MessageFlags.Ephemeral }));
 });
+// Envia o comando e clica no botão como o próprio autor.
+async function enviarEClicar(m, opcoes) {
+  const respostas = [];
+  const privados = criarComandosPrivados({ registrarErro: opcoes.registrarErro });
+  m.channel ??= { send: async () => ({ delete: async () => {} }) };
+  m.delete ??= async () => {};
+  await criarManipuladorPrefixo({ ...opcoes, privados })(m);
+  await privados.aoInteragir({ customId: `cmd:abrir:${m.id}`, user: m.author, guild: m.guild, guildId: m.guildId, client: m.client,
+    reply: async dados => respostas.push(dados), deferReply: async function (dados) { this.deferred = true; respostas.push(dados); },
+    editReply: async dados => respostas.push(dados) });
+  return respostas;
+}
 test('roteador ignora bots/outro servidor e despacha r!ban com opções', async () => {
   let chamadas = 0;
-  const receber = criarManipuladorPrefixo({ configuracao: { idServidor: 'servidor' },
+  const opcoes = { configuracao: { idServidor: 'servidor' },
     executar: async interacao => { chamadas++; assert.equal(interacao.commandName, 'ban'); assert.equal(interacao.options.getUser('usuario'), alvo); },
-    registrarErro: () => assert.fail('Sem erro esperado') });
+    registrarErro: () => assert.fail('Sem erro esperado') };
+  const receber = criarManipuladorPrefixo(opcoes);
   const m = { ...mensagem(), content: `r!ban <@${alvo.id}> motivo` };
   await receber({ ...m, author: { bot: true } });
   await receber({ ...m, guildId: 'outro' });
-  await receber(m);
+  assert.equal(chamadas, 0);
+  await enviarEClicar(m, opcoes);
   assert.equal(chamadas, 1);
 });
 
@@ -79,16 +94,15 @@ test('IG recebe anexos da mensagem e falar preserva quebras de linha', async () 
 
 test('ban pelo prefixo conserva a verificação de permissão antes de banir', async () => {
   const m = { ...mensagem(), content: `r!ban <@${alvo.id}> spam` };
-  const respostas = [];
-  m.author.send = async () => ({ edit: async dados => respostas.push(dados.content) });
+  m.author.send = () => assert.fail('Não usar DM');
   m.guild.roles = { fetch: async () => {} };
   m.guild.members = { fetch: async () => ({ permissions: { has: () => false } }),
     ban: () => assert.fail('Autor sem permissão não pode banir') };
   const registrarErro = () => assert.fail('Sem erro esperado');
   const configuracao = { idServidor: 'servidor' };
-  await criarManipuladorPrefixo({ configuracao, registrarErro,
-    executar: criarManipuladorBan({ configuracao, registrarErro }) })(m);
-  assert.match(respostas[0], /permissão Banir Membros/);
+  const respostas = await enviarEClicar(m, { configuracao, registrarErro, executar: criarManipuladorBan({ configuracao, registrarErro }) });
+  assert.equal(respostas[0].flags, MessageFlags.Ephemeral);
+  assert.match(respostas[1].content, /permissão Banir Membros/);
 });
 
 test('migração remove somente comandos de barra conhecidos, preservando outros', async () => {
@@ -108,12 +122,12 @@ test('erro de argumento explica o que falta; erro interno não culpa os argument
     assert.equal(envios.length, 1);
     return envios[0];
   };
-  assert.match(await enviar('r!ban'), /Falta informar usuario[^]*r!ban @pessoa/);
+  assert.match(await enviar('r!match'), /Falta informar usuario[^]*r!match @pessoa/);
   assert.match(await enviar('r!canais agora'), /não leva nada depois do nome[^]*`r!canais`/);
   const desconhecido = { users: { fetch: async () => { throw Object.assign(new Error('Unknown User'), { code: 10013 }); } } };
   assert.match(await enviar(`r!match ${alvo.id}`, undefined, { client: desconhecido }), /Não encontrei essa pessoa/);
-  const interno = await enviar('r!canais', async () => { throw new Error('segredo interno'); });
-  assert.match(interno, /erro inesperado em r!canais/);
+  const interno = await enviar(`r!match ${alvo.id}`, async () => { throw new Error('segredo interno'); });
+  assert.match(interno, /erro inesperado em r!match/);
   assert.doesNotMatch(interno, /segredo|argumentos|diretas/);
 });
 
@@ -131,8 +145,8 @@ test('com DM fechada, r!ig confirma no chat e os demais avisam uma única vez', 
   const ig = criarCaso('r!ig oi');
   await receber(ig.m);
   assert.deepEqual(ig.envios, ['Processando…', 'Publicado']);
-  const nuke = criarCaso('r!nuke');
-  await receber(nuke.m);
-  assert.equal(nuke.envios.length, 1);
-  assert.match(nuke.envios[0], /Habilite mensagens diretas/);
+  const match = criarCaso(`r!match ${alvo.id}`);
+  await receber(match.m);
+  assert.equal(match.envios.length, 1);
+  assert.match(match.envios[0], /Habilite mensagens diretas/);
 });

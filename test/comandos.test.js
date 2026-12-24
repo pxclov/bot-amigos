@@ -89,7 +89,7 @@ testar('apaga mensagens antigas individualmente e preserva mensagens posteriores
   cenario.adicionarMensagem(1001);
   await cenario.executar(cenario.comando);
   verificar.deepEqual(cenario.lotes, [['4', '3']]);
-  verificar.deepEqual(cenario.apagadas, ['4', '3', '1', '1000']);
+  verificar.deepEqual(cenario.apagadas, ['1000', '4', '3', '1']);
   verificar.ok(cenario.historico.has('1001'));
   verificar.ok(cenario.historico.has('2'));
 });
@@ -107,7 +107,8 @@ testar('ignora frases, barra, menções, bots, webhooks, DMs e outros servidores
 
 testar('sem permissão não consulta nem apaga histórico e informa o problema', async () => {
   const cenario = prepararCenario({ quantidade: 5, permitir: false });
-  await cenario.executar(cenario.comando);
+  await cenario.executar({ ...cenario.comando,
+    delete: async () => { throw Object.assign(new Error('Sem permissão'), { code: 50013 }); } });
   verificar.equal(cenario.apagadas.length, 0);
   verificar.equal(cenario.consultas.length, 0);
   verificar.match(cenario.avisos[0].content, /Gerenciar Mensagens/);
@@ -121,11 +122,37 @@ testar('ignora uma segunda limpeza simultânea do mesmo autor no canal', async (
   let chamadas = 0;
   cenario.canal.messages.fetch = async opcoes => { chamadas++; await bloqueio; return consultar(opcoes); };
   const primeira = cenario.executar(cenario.comando);
-  await cenario.executar(cenario.comando);
+  await cenario.executar({ ...cenario.comando, id: '1001', delete: async () => cenario.apagadas.push('1001') });
   verificar.equal(chamadas, 1);
+  verificar.deepEqual(cenario.apagadas, ['1000', '1001']);
   liberar();
   await primeira;
-  verificar.deepEqual(cenario.apagadas, ['1000']);
+  verificar.deepEqual(cenario.apagadas, ['1000', '1001']);
+});
+
+testar('cl e tomalerda somem antes de percorrer o histórico, mesmo se a limpeza falhar', async () => {
+  for (const content of ['cl', 'tomalerda']) {
+    const cenario = prepararCenario({ quantidade: 3 });
+    cenario.canal.messages.fetch = async () => {
+      verificar.deepEqual(cenario.apagadas, ['1000']);
+      throw new Error('Sem acesso');
+    };
+    await cenario.executar({ ...cenario.comando, content });
+    verificar.deepEqual(cenario.apagadas, ['1000']);
+    verificar.match(cenario.avisos[0].content, /interrompida/);
+  }
+});
+
+testar('se o comando não puder ser apagado no início, limpa o histórico e tenta de novo no fim', async () => {
+  const cenario = prepararCenario({ quantidade: 3 });
+  let tentativas = 0;
+  await cenario.executar({ ...cenario.comando, delete: async () => {
+    if (++tentativas === 1) throw new Error('Falha de rede');
+    cenario.apagadas.push('1000');
+  } });
+  verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
+  verificar.equal(cenario.erros.length, 1);
+  verificar.equal(cenario.registros[0].dados.fields[1].value, '3');
 });
 
 testar('falha parcial não anuncia sucesso e libera o usuário para tentar novamente', async () => {
@@ -152,7 +179,7 @@ testar('lote que ultrapassou 14 dias é apagado individualmente', async () => {
   const cenario = prepararCenario({ quantidade: 3 });
   cenario.canal.bulkDelete = async () => { throw Object.assign(new Error('Lote antigo'), { code: 50034 }); };
   await cenario.executar(cenario.comando);
-  verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
+  verificar.deepEqual(cenario.apagadas, ['1000', '3', '1']);
   verificar.equal(cenario.erros.length, 0);
 });
 
@@ -161,7 +188,7 @@ testar('funciona sem exclusão em lote e mantém o escopo no canal recebido', as
   delete cenario.canal.bulkDelete;
   cenario.canal.id = 'thread';
   await cenario.executar(cenario.comando);
-  verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
+  verificar.deepEqual(cenario.apagadas, ['1000', '3', '1']);
   verificar.equal(cenario.registros[0].dados.fields[0].value, '<#thread>');
 });
 
@@ -173,7 +200,7 @@ testar('preserva avisos do sistema e a mensagem de abertura de uma thread', asyn
   cenario.adicionarMensagem(2).system = true;
   cenario.adicionarMensagem(3);
   await cenario.executar(cenario.comando);
-  verificar.deepEqual(cenario.apagadas, ['3', '1000']);
+  verificar.deepEqual(cenario.apagadas, ['1000', '3']);
   verificar.equal(cenario.historico.size, 2);
 });
 
@@ -204,13 +231,14 @@ testar('eliefi bloqueia cl e tomalerda dos demais por exatamente 10 minutos', as
     instante = AGORA + 599999;
     await cenario.executar({ ...outro, content });
   }
-  verificar.equal(cenario.apagadas.length, 1);
+  // Só os próprios comandos somem; o histórico não é consultado durante o bloqueio.
+  verificar.equal(cenario.apagadas.length, 3);
   verificar.equal(cenario.consultas.length, 1);
   verificar.equal(cenario.avisos.length, 2);
   verificar.match(cenario.avisos[0].content, /bloqueada/);
   instante = AGORA + 600000;
   await cenario.executar(outro);
-  verificar.equal(cenario.apagadas.length, 2);
+  verificar.equal(cenario.apagadas.length, 4);
 });
 
 testar('os dois autorizados continuam usando cl e tomalerda durante o bloqueio', async () => {
@@ -268,16 +296,19 @@ testar('eliefi interrompe novas exclusões de uma limpeza que já estava consult
   const espera = new Promise(resolver => { liberar = resolver; });
   const consultar = cenario.canal.messages.fetch;
   let primeiraConsulta = true;
+  let avisarConsulta;
+  const consultaIniciada = new Promise(resolver => { avisarConsulta = resolver; });
   cenario.canal.messages.fetch = async opcoes => {
-    if (primeiraConsulta) { primeiraConsulta = false; await espera; }
+    if (primeiraConsulta) { primeiraConsulta = false; avisarConsulta(); await espera; }
     return consultar(opcoes);
   };
   const limpezaComum = cenario.executar(cenario.comando);
+  await consultaIniciada;
   await cenario.executar({ ...cenario.comando, id: '1001', content: 'eliefi',
     author: { id: '1390601734132596837' }, delete: async () => cenario.apagadas.push('1001') });
   liberar();
   await limpezaComum;
-  verificar.deepEqual(cenario.apagadas, ['1001']);
+  verificar.deepEqual(cenario.apagadas, ['1000', '1001']);
   verificar.equal(cenario.historico.size, 4);
   verificar.match(cenario.avisos[0].content, /bloqueada/);
 });
