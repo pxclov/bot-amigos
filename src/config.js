@@ -15,7 +15,8 @@ export const VARIAVEIS_CANAIS_LOGS = {
 };
 
 export function lerConfiguracao(ambiente = process.env) {
-  const obrigatorias = ['TOKEN_DISCORD', 'ID_SERVIDOR', 'ID_CARGO_MEMBRO'];
+  const cargoAutomatico = ambiente.ATIVAR_CARGO_AUTOMATICO?.trim().toLowerCase() !== 'false';
+  const obrigatorias = ['TOKEN_DISCORD', 'ID_SERVIDOR', ...(cargoAutomatico ? ['ID_CARGO_MEMBRO'] : [])];
   for (const chave of obrigatorias) {
     if (!ambiente[chave]?.trim()) throw new Error(`Preencha ${chave} no arquivo .env.`);
   }
@@ -26,18 +27,20 @@ export function lerConfiguracao(ambiente = process.env) {
   }
   // Esses recursos foram desativados pelo dono após remover os canais e o cargo IG.
   const padraoRecursosOpcionais = ambiente.ID_SERVIDOR.trim() !== '1555405459920392223';
-  function ativado(chave) {
+  function ativado(chave, padrao = padraoRecursosOpcionais) {
     const valor = ambiente[chave]?.trim().toLowerCase();
-    if (!valor) return padraoRecursosOpcionais;
+    if (!valor) return padrao;
     if (!['true', 'false'].includes(valor)) throw new Error(`${chave} deve ser true ou false.`);
     return valor === 'true';
   }
+  ativado('ATIVAR_CARGO_AUTOMATICO', true);
+  const logsAtivos = ativado('ATIVAR_LOGS', true);
   const logsVozAtivos = ativado('ATIVAR_LOGS_VOZ');
   const logsLimpezaAtivos = ativado('ATIVAR_LOGS_LIMPEZA');
   const instagramAtivo = ativado('ATIVAR_INSTAGRAM');
   const idsCanaisLogs = {};
   for (const [categoria, chave] of Object.entries(VARIAVEIS_CANAIS_LOGS)) {
-    if ((categoria === 'voz' && !logsVozAtivos) || (categoria === 'limpeza' && !logsLimpezaAtivos)) {
+    if (!logsAtivos || (categoria === 'voz' && !logsVozAtivos) || (categoria === 'limpeza' && !logsLimpezaAtivos)) {
       idsCanaisLogs[categoria] = null;
       continue;
     }
@@ -60,15 +63,16 @@ export function lerConfiguracao(ambiente = process.env) {
   const idCargoInstagram = instagramAtivo ? (ambiente.ID_CARGO_INSTAGRAM?.trim()
     || CARGOS_INSTAGRAM_POR_SERVIDOR[ambiente.ID_SERVIDOR.trim()] || null) : null;
   if (idCanalInstagram && (!idCargoInstagram || !/^\d{17,20}$/.test(idCargoInstagram))) {
-    throw new Error('Preencha ID_CARGO_INSTAGRAM com o ID do cargo autorizado a usar /ig.');
+    throw new Error('Preencha ID_CARGO_INSTAGRAM com o ID do cargo autorizado a usar r!ig.');
   }
   const canalStatus = ambiente.ID_CANAL_STATUS?.trim() || (ambiente.ID_SERVIDOR.trim() === '1555405459920392223' ? '1579392779799232614' : null);
   if (canalStatus && !/^\d{17,20}$/.test(canalStatus)) throw new Error('ID_CANAL_STATUS deve ser um ID do Discord.');
-  if (canalStatus) idsCanaisLogs.status = canalStatus;
+  if (canalStatus && logsAtivos) idsCanaisLogs.status = canalStatus;
   return {
     token: ambiente.TOKEN_DISCORD.trim(),
     idServidor: ambiente.ID_SERVIDOR.trim(),
-    idCargoMembro: ambiente.ID_CARGO_MEMBRO.trim(),
+    idCargoMembro: cargoAutomatico ? ambiente.ID_CARGO_MEMBRO.trim() : null,
+    usarPrefixo: true,
     idsCanaisLogs,
     idCanalInstagram,
     idCargoInstagram,

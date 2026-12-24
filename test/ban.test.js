@@ -26,7 +26,7 @@ function cenario() {
   return { configuracao, executar, interacao, servidor, autor, bot, alvo, respostas, bans, erros };
 }
 
-testar('/ban registra usuário obrigatório, motivo opcional e permissão Banir Membros sem substituir /ig', async () => {
+testar('r!ban registra usuário obrigatório, motivo opcional e permissão Banir Membros sem substituir /ig', async () => {
   const comando = criarComandoBan().toJSON();
   verificar.equal(comando.default_member_permissions, String(PermissionFlagsBits.BanMembers));
   verificar.equal(comando.options[0].name, 'usuario');
@@ -41,10 +41,10 @@ testar('/ban registra usuário obrigatório, motivo opcional e permissão Banir 
   verificar.deepEqual(registrado, comando);
 });
 
-testar('/ban bane o alvo correto, preserva mensagens e registra solicitante e motivo no log existente', async () => {
+testar('r!ban bane o alvo correto, preserva mensagens e registra solicitante e motivo no log existente', async () => {
   const c = cenario();
   await c.executar(c.interacao);
-  verificar.deepEqual(c.bans, [{ id: 'alvo', reason: '/ban solicitado por autor | Motivo: Quebra de regras', deleteMessageSeconds: 0 }]);
+  verificar.deepEqual(c.bans, [{ id: 'alvo', reason: 'r!ban solicitado por autor | Motivo: Quebra de regras', deleteMessageSeconds: 0 }]);
   verificar.equal(c.respostas[0].flags, MessageFlags.Ephemeral);
   verificar.match(c.respostas.at(-1).content, /foi banido/);
   verificar.deepEqual(c.respostas.at(-1).allowedMentions, { parse: [] });
@@ -58,7 +58,7 @@ testar('/ban bane o alvo correto, preserva mensagens e registra solicitante e mo
   verificar.match(logs[0].dados.fields.find(campo => campo.name === 'Motivo').value, /solicitado por autor/);
 });
 
-testar('/ban bloqueia falta de permissão atual mesmo quando a interação possui permissão antiga', async () => {
+testar('r!ban bloqueia falta de permissão atual mesmo quando a interação possui permissão antiga', async () => {
   for (const tipo of ['autor', 'bot']) {
     const c = cenario();
     c[tipo].permissions.has = () => false;
@@ -69,7 +69,7 @@ testar('/ban bloqueia falta de permissão atual mesmo quando a interação possu
   }
 });
 
-testar('/ban impede auto-ban, ban do dono e ban do próprio bot', async () => {
+testar('r!ban impede auto-ban, ban do dono e ban do próprio bot', async () => {
   for (const id of ['autor', 'dono', 'bot']) {
     const c = cenario(); c.alvo.id = id;
     await c.executar(c.interacao);
@@ -78,7 +78,7 @@ testar('/ban impede auto-ban, ban do dono e ban do próprio bot', async () => {
   }
 });
 
-testar('/ban respeita cargos iguais e superiores aos do autor e do bot', async () => {
+testar('r!ban respeita cargos iguais e superiores aos do autor e do bot', async () => {
   for (const tipo of ['autor', 'bot']) for (const diferenca of [0, 1]) {
     const c = cenario();
     c.alvo.roles.highest.posicao = c[tipo].roles.highest.posicao + diferenca;
@@ -89,7 +89,7 @@ testar('/ban respeita cargos iguais e superiores aos do autor e do bot', async (
   }
 });
 
-testar('/ban permite ao dono superar sua hierarquia e aceita motivo vazio', async () => {
+testar('r!ban permite ao dono superar sua hierarquia e aceita motivo vazio', async () => {
   const c = cenario(); c.servidor.ownerId = c.autor.id;
   c.alvo.roles.highest.posicao = 7;
   c.interacao.options.getString = () => null;
@@ -98,7 +98,7 @@ testar('/ban permite ao dono superar sua hierarquia e aceita motivo vazio', asyn
   verificar.match(c.bans[0].reason, /Não informado/);
 });
 
-testar('/ban ignora outros comandos e recusa DM, outro servidor, motivo longo e alvo ausente', async () => {
+testar('r!ban ignora outros comandos e recusa DM, outro servidor, motivo longo e alvo ausente', async () => {
   for (const tipo of ['comando', 'dm', 'servidor', 'motivo', 'ausente']) {
     const c = cenario();
     if (tipo === 'comando') c.interacao.commandName = 'ig';
@@ -116,7 +116,7 @@ testar('/ban ignora outros comandos e recusa DM, outro servidor, motivo longo e 
   }
 });
 
-testar('/ban impede bans simultâneos do mesmo alvo e libera o bloqueio após falha', async () => {
+testar('r!ban impede bans simultâneos do mesmo alvo e libera o bloqueio após falha', async () => {
   const c = cenario();
   let falhar, avisarInicio;
   const iniciado = new Promise(resolver => { avisarInicio = resolver; });
@@ -133,7 +133,7 @@ testar('/ban impede bans simultâneos do mesmo alvo e libera o bloqueio após fa
   verificar.equal(c.bans.length, 1);
 });
 
-testar('/ban não anuncia falha no ban nem repete a ação quando a confirmação falha', async () => {
+testar('r!ban não anuncia falha no ban nem repete a ação quando a confirmação falha', async () => {
   const c = cenario(); let tentativas = 0;
   c.interacao.editReply = async resposta => { if (++tentativas === 1) throw new Error('Resposta indisponível'); c.respostas.push(resposta); };
   await c.executar(c.interacao);

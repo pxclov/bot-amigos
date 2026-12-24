@@ -72,7 +72,7 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
       if (!interacao.isChatInputCommand?.() || interacao.commandName !== 'ig') return;
       if (!configuracao.idCanalInstagram) { await responder(interacao, 'O Instagram está desativado neste servidor.'); return; }
       if (!configuracao.idCanalInstagram || interacao.guildId !== configuracao.idServidor || !interacao.guild) {
-        await responder(interacao, 'O /ig só está disponível no servidor configurado.');
+        await responder(interacao, 'O r!ig só está disponível no servidor configurado.');
         return;
       }
       if (publicando.has(interacao.id)) return;
@@ -83,7 +83,7 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
         await interacao.deferReply({ flags: MessageFlags.Ephemeral });
         const membro = await interacao.guild.members.fetch({ user: interacao.user.id, force: true });
         if (!configuracao.idCargoInstagram || !membro.roles.cache.has(configuracao.idCargoInstagram)) {
-          await interacao.editReply({ content: `Somente membros com o cargo <@&${configuracao.idCargoInstagram}> podem usar /ig.`, allowedMentions: { parse: [] } });
+          await interacao.editReply({ content: `Somente membros com o cargo <@&${configuracao.idCargoInstagram}> podem usar r!ig.`, allowedMentions: { parse: [] } });
           return;
         }
         const existente = dados.listar().find(postagem => postagem.idOrigem === interacao.id);
@@ -139,7 +139,7 @@ export function criarInstagram({ configuracao, dados, registrarErro }) {
             : 'Não consegui publicar. Confira seu cargo, as permissões do bot, o formato e o tamanho das mídias (até 10 MiB por arquivo) e a legenda (até 2.000 caracteres).';
           if (interacao.deferred) await interacao.editReply({ content, allowedMentions: { parse: [] } });
           else await responder(interacao, content);
-        } catch (falha) { registrarErro('Falha ao responder ao comando /ig', falha); }
+        } catch (falha) { registrarErro('Falha ao responder ao comando r!ig', falha); }
       } finally { publicando.delete(interacao.id); }
       return true;
     },

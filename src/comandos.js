@@ -71,7 +71,7 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
 
   return async function aoReceberMensagem(mensagem) {
     if (mensagem.guildId !== configuracao.idServidor || mensagem.author.bot || mensagem.webhookId) return;
-    const comando = mensagem.content.trim().toLowerCase();
+    const comando = mensagem.content.trim().toLowerCase().replace(/^r!/, '');
     if (!COMANDOS_LIMPEZA.has(comando)) return;
 
     const canal = mensagem.channel;

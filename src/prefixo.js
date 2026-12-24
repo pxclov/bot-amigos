@@ -1,0 +1,164 @@
+import { MessageFlags } from 'discord.js';
+import { criarComandoBan } from './ban.js';
+import { criarComandoFalar } from './falar.js';
+import { criarComandoMatch } from './match.js';
+import { criarComandosBackup } from './backup.js';
+import { criarComandoInstagram } from './instagram-comando.js';
+
+export const PREFIXO = 'r!';
+const COMANDOS = [criarComandoBan(), criarComandoFalar(), criarComandoMatch(),
+  ...criarComandosBackup(), criarComandoInstagram()].map(comando => comando.toJSON());
+const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'saldo', 'cargo', 'nuke']);
+const AJUDA = '**reffgirls — comandos**\n'
+  + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` (administradores)\n'
+  + '`r!backup #canal true` · `r!backup #canal false` · `r!backup pagina:2`\n'
+  + '`r!backupgeral ID_DA_CATEGORIA` · `r!recuperar` · `r!recuperar ID_DO_BACKUP`\n'
+  + '`r!ig legenda` + anexos (quando configurado)\n'
+  + '`r!falar #canal texto` (criador) · `r!cl` · `r!tomalerda` · `r!eliefi`\n'
+  + 'Confirmações privadas são enviadas por DM. Permita mensagens diretas deste servidor.';
+
+// Os esquemas existentes continuam validando os argumentos; não são publicados como slash commands.
+export async function interpretarArgumentos(esquema, texto, mensagem) {
+  const opcoes = esquema.options ?? [];
+  const textuais = opcoes.filter(opcao => opcao.type !== 11);
+  const partes = [...texto.matchAll(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g)];
+  const valores = new Map();
+  const desaspas = valor => valor.replace(/"([^"]*)"|'([^']*)'/g, (_, a, b) => a ?? b);
+  let proxima = 0;
+  for (let indice = 0; indice < partes.length; indice++) {
+    const parte = desaspas(partes[indice][0]);
+    const nomeado = /^([a-z_][a-z_0-9]*)[:=](.*)$/i.exec(parte);
+    let opcao;
+    let valor;
+    if (nomeado && textuais.some(item => item.name === nomeado[1])) {
+      opcao = textuais.find(item => item.name === nomeado[1]);
+      valor = nomeado[2];
+    } else {
+      while (valores.has(textuais[proxima]?.name)) proxima++;
+      opcao = textuais[proxima++];
+      if (!opcao) throw new Error('Argumentos demais. Use r!ajuda.');
+      valor = parte;
+    }
+    if (valores.has(opcao.name)) throw new Error(`Opção repetida: ${opcao.name}.`);
+    if (opcao.type === 3 && opcao === textuais.at(-1)) {
+      // Legendas, motivos e mensagens mantêm espaços e quebras de linha.
+      const resto = texto.slice(partes[indice].index + partes[indice][0].length);
+      valor += resto;
+      indice = partes.length;
+    }
+    valores.set(opcao.name, valor);
+  }
+  let anexo = 0;
+  const anexos = [...(mensagem.attachments?.values() ?? [])];
+  if (esquema.name === 'ig' && anexos.length > 10) throw new Error('Envie até 10 anexos.');
+  for (const opcao of opcoes) {
+    let valor = opcao.type === 11 ? anexos[anexo++] : valores.get(opcao.name);
+    if (valor == null || valor === '') {
+      if (opcao.required) throw new Error(`Falta ${opcao.name}. Use r!ajuda.`);
+      valores.delete(opcao.name);
+      continue;
+    }
+    if ([6, 7].includes(opcao.type)) {
+      const id = /^(?:<@!?(\d{17,20})>|<#(\d{17,20})>|(\d{17,20}))$/.exec(valor);
+      if (!id || (opcao.type === 6 && id[2]) || (opcao.type === 7 && id[1])) throw new Error(`Informe uma menção ou ID válido para ${opcao.name}.`);
+      const identificador = id[1] ?? id[2] ?? id[3];
+      valor = opcao.type === 6 ? await mensagem.client.users.fetch(identificador)
+        : await mensagem.guild.channels.fetch(identificador);
+      if (!valor || (opcao.channel_types && !opcao.channel_types.includes(valor.type))) throw new Error(`Canal inválido para ${opcao.name}.`);
+    } else if (opcao.type === 5) {
+      if (!['true', 'false', 'sim', 'nao', 'não'].includes(valor.toLowerCase())) throw new Error(`${opcao.name}: use true ou false.`);
+      valor = ['true', 'sim'].includes(valor.toLowerCase());
+    } else if (opcao.type === 4) {
+      if (!/^\d+$/.test(valor) || !Number.isSafeInteger(Number(valor))) throw new Error(`${opcao.name} deve ser um inteiro.`);
+      valor = Number(valor);
+      if (valor < (opcao.min_value ?? -Infinity) || valor > (opcao.max_value ?? Infinity)) throw new Error(`${opcao.name} fora do intervalo permitido.`);
+    } else if (opcao.type === 3 && (valor.length < (opcao.min_length ?? 0) || valor.length > (opcao.max_length ?? 6000))) {
+      throw new Error(`Tamanho inválido para ${opcao.name}.`);
+    }
+    valores.set(opcao.name, valor);
+  }
+  const obter = (nome, obrigatorio = false) => {
+    const valor = valores.get(nome) ?? null;
+    if (obrigatorio && valor === null) throw new Error(`Falta ${nome}.`);
+    return valor;
+  };
+  return Object.fromEntries(['getUser', 'getChannel', 'getString', 'getBoolean', 'getInteger', 'getAttachment'].map(nome => [nome, obter]));
+}
+
+export function criarRespostaMensagem(mensagem, comando, opcoes) {
+  let resposta;
+  let privada = false;
+  const limpar = dados => {
+    const { flags, ...resto } = typeof dados === 'string' ? { content: dados } : dados;
+    return { ...resto, allowedMentions: { parse: [] } };
+  };
+  let avisoDmEnviado = false;
+  const enviar = async dados => {
+    if (!privada) return mensagem.channel.send(limpar(dados));
+    try { return await mensagem.author.send(limpar(dados)); }
+    catch (erro) {
+      if (erro.code === 50007 && !avisoDmEnviado) {
+        avisoDmEnviado = true;
+        await mensagem.channel.send({ content: 'Habilite mensagens diretas deste servidor para receber a resposta privada e tente novamente.', allowedMentions: { parse: [] } });
+      }
+      throw erro;
+    }
+  };
+  return {
+    id: mensagem.id, client: mensagem.client, guild: mensagem.guild, guildId: mensagem.guildId,
+    channel: mensagem.channel, channelId: mensagem.channelId, user: mensagem.author, member: mensagem.member,
+    commandName: comando, options: opcoes, deferred: false, replied: false,
+    isChatInputCommand: () => true, isButton: () => false,
+    async deferReply(dados = {}) {
+      privada = Boolean(Number(dados.flags ?? 0) & MessageFlags.Ephemeral);
+      resposta = await enviar({ content: 'Processando…' });
+      this.deferred = true;
+    },
+    async reply(dados) {
+      privada = Boolean(Number(dados.flags ?? 0) & MessageFlags.Ephemeral);
+      resposta = await enviar(dados);
+      this.replied = true;
+      return resposta;
+    },
+    async editReply(dados) {
+      if (!resposta) throw new Error('Não foi possível abrir a resposta. Habilite mensagens diretas do servidor.');
+      await resposta.edit(limpar(dados));
+      this.replied = true;
+      return resposta;
+    },
+    async followUp(dados) { return enviar(dados); },
+  };
+}
+
+export function criarManipuladorPrefixo({ configuracao, executar, registrarErro, comandosExtras = [] }) {
+  const esquemas = new Map([...COMANDOS, ...comandosExtras, { name: 'nuke' }].map(item => [item.name, item]));
+  return async mensagem => {
+    if (mensagem.guildId !== configuracao.idServidor || mensagem.author.bot || mensagem.webhookId) return;
+    const correspondencia = /^r!([^\s]+)(?:\s+([\s\S]*))?$/i.exec(mensagem.content.trim());
+    if (!correspondencia) return;
+    const nome = correspondencia[1].toLowerCase();
+    if (['cl', 'tomalerda', 'eliefi'].includes(nome)) return; // O manipulador de limpeza já atende esses comandos.
+    try {
+      if (['ajuda', 'help'].includes(nome)) {
+        await mensagem.channel.send({ content: AJUDA, allowedMentions: { parse: [] } });
+        return;
+      }
+      const esquema = esquemas.get(nome);
+      if (!esquema) { await mensagem.channel.send({ content: 'Comando desconhecido. Use r!ajuda.', allowedMentions: { parse: [] } }); return; }
+      const opcoes = await interpretarArgumentos(esquema, correspondencia[2] ?? '', mensagem);
+      await executar(criarRespostaMensagem(mensagem, nome, opcoes));
+    } catch (erro) {
+      registrarErro(`Falha em r!${nome}`, erro);
+      await mensagem.channel.send({ content: 'Não consegui executar o comando. Confira os argumentos em r!ajuda e permita mensagens diretas do servidor para receber respostas privadas.', allowedMentions: { parse: [] } });
+    }
+  };
+}
+
+export async function removerComandosBarra(cliente, configuracao) {
+  const servidor = await cliente.guilds.fetch(configuracao.idServidor);
+  // Preserva comandos de outros recursos; remove somente os nomes migrados deste bot.
+  for (const gerenciador of [servidor.commands, cliente.application.commands]) {
+    const comandos = await gerenciador.fetch();
+    for (const comando of comandos.values()) if (comando.type === 1 && NOMES.has(comando.name)) await comando.delete();
+  }
+}

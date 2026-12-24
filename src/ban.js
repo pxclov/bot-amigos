@@ -9,6 +9,7 @@ export function criarComandoBan() {
 }
 
 export async function registrarComandoBan(cliente, configuracao) {
+  if (configuracao.usarPrefixo) return;
   const servidor = await cliente.guilds.fetch(configuracao.idServidor);
   await servidor.commands.create(criarComandoBan().toJSON());
 }
@@ -24,7 +25,7 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
     let banido = false;
     try {
       if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
-        await responder('Use /ban no servidor configurado.');
+        await responder('Use r!ban no servidor configurado.');
         return;
       }
       await interacao.deferReply({ flags: MessageFlags.Ephemeral });
@@ -36,7 +37,7 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
       await servidor.roles.fetch();
       const autor = await servidor.members.fetch({ user: interacao.user.id, force: true });
       if (!autor.permissions.has(PermissionFlagsBits.BanMembers)) {
-        await responder('Você precisa da permissão Banir Membros para usar /ban.');
+        await responder('Você precisa da permissão Banir Membros para usar r!ban.');
         return;
       }
       if ([autor.id, servidor.ownerId, interacao.client.user.id].includes(usuario.id)) {
@@ -72,17 +73,17 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
       banimentosPendentes.add(chave);
       // O evento de auditoria existente registra o ban no canal de moderação.
       await servidor.members.ban(usuario.id, {
-        reason: `/ban solicitado por ${autor.id} | Motivo: ${motivo}`,
+        reason: `r!ban solicitado por ${autor.id} | Motivo: ${motivo}`,
         deleteMessageSeconds: 0,
       });
       banido = true;
       await responder(`<@${usuario.id}> foi banido do servidor.`, 'moderacao');
     } catch (erro) {
-      registrarErro('Falha no comando /ban', erro);
+      registrarErro('Falha no comando r!ban', erro);
       try {
         await responder(banido ? 'O banimento foi concluído, mas houve uma falha ao enviar a confirmação.'
           : 'Não consegui concluir o banimento. Confira as permissões, a hierarquia dos cargos e se o membro ainda está no servidor.');
-      } catch (falha) { registrarErro('Falha ao responder ao comando /ban', falha); }
+      } catch (falha) { registrarErro('Falha ao responder ao comando r!ban', falha); }
     } finally {
       if (chave) banimentosPendentes.delete(chave);
     }

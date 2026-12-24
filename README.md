@@ -1,4 +1,4 @@
-# Bot dos amigos
+# reffgirls
 
 Bot de Discord em Node.js com mensagens de log em português.
 
@@ -10,26 +10,36 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Registra ativação/desativação do microfone e dos ouvidos, pelo usuário ou pela moderação.
 - Registra aplicação, alteração e remoção manual de castigos (timeout).
 - Registra bans, remoções de bans e expulsões, com responsável e motivo quando disponíveis.
-- `/ban usuario:@membro motivo:...` bane um membro, respeitando permissões e hierarquia de cargos.
+- `r!ban usuario:@membro motivo:...` bane um membro, respeitando permissões e hierarquia de cargos.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
-- Publica fotos, GIFs e vídeos pelo comando `/ig`, restrito ao cargo configurado, em cards rosas com curtidas, favoritos privados e configuração pelo autor.
+- Publica fotos, GIFs e vídeos pelo comando `r!ig`, restrito ao cargo configurado, em cards rosas com curtidas, favoritos privados e configuração pelo autor.
 
-## Recursos desativados neste servidor
+## Comandos por mensagem
 
-Por decisão do dono, **Instagram**, **logs de mute** e **logs de limpeza** estão desativados no servidor `1555405459920392223`. Seus canais antigos e o cargo `ig` foram removidos. Isso já vale por padrão no código, mesmo que a hospedagem ainda tenha os IDs antigos.
+O prefixo é **`r!`**. Use `r!ajuda` no chat para consultar os comandos. Exemplos:
 
-As opções `ATIVAR_INSTAGRAM`, `ATIVAR_LOGS_VOZ` e `ATIVAR_LOGS_LIMPEZA` aceitam `true` ou `false`. Para reativar um recurso, defina `true` e configure os IDs dos novos canais/cargo. Em outros servidores, o padrão dessas opções é `true`. Os comandos `cl`, `tomalerda` e `eliefi` continuam funcionando sem registrar a limpeza; logs de entrada/saída de call e `/ban` permanecem habilitados.
+- `r!ban @pessoa motivo do banimento`
+- `r!match @pessoa`
+- `r!nuke` — somente administradores; recria o canal de texto atual com o mesmo nome, categoria e permissões e apaga o histórico original. O canal passa a ter outro ID. Atualize os destinos de logs e Instagram se apontavam para ele; backups existentes continuam recuperáveis pelo ID original.
+- `r!backup #canal true`, `r!backup #canal false`, `r!backup pagina:2`
+- `r!backupgeral ID_DA_CATEGORIA`, `r!recuperar`, `r!recuperar ID_DO_BACKUP`
+- `r!ig legenda` com fotos, GIFs ou vídeos anexados à mesma mensagem.
+- `r!falar #canal texto` (criador), `r!cl`, `r!tomalerda`, `r!eliefi`.
 
-Um canal de log inexistente ou sem permissões agora desativa somente aquela categoria durante a execução, sem redirecionar registros para outro canal. Falhas no Instagram também não derrubam os demais recursos. O terminal identifica a variável e o ID problemáticos. Corrija a configuração e reinicie para reativar o recurso.
+Também aceita opções nomeadas, como `r!backup canal:#canal guardar:false`. Use aspas para valores de várias palavras antes de outras opções. Os comandos antigos sem prefixo de limpeza continuam compatíveis.
+
+**Respostas privadas vão por DM**, pois mensagens comuns não têm respostas efêmeras. Permita mensagens diretas dos membros deste servidor. Se a DM não puder ser aberta, uma ação administrativa não será iniciada. Match e ajuda aparecem no chat; botões e formulários do Instagram continuam funcionando. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
+
+O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID também no painel da hospedagem. Até informar os novos cargos e canais, use `ATIVAR_CARGO_AUTOMATICO=false`, `ATIVAR_LOGS=false` e `ATIVAR_INSTAGRAM=false`. Para ativar, preencha os IDs correspondentes e mude as opções para `true`. O arquivo `.env` local não é enviado ao GitHub; variáveis da hospedagem têm prioridade.
 
 ## Configuração
 
 1. Instale o **Node.js 22.12 ou superior**.
 2. Abra o [Discord Developer Portal](https://discord.com/developers/applications), crie uma aplicação e abra a seção **Bot**.
-3. Na seção Bot, habilite **Server Members Intent** e **Message Content Intent** em Privileged Gateway Intents e salve. O segundo é necessário para reconhecer `cl` e `tomalerda` nas mensagens. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Presence Intent não é necessário. Se aparecer `Used disallowed intents`, confira essas duas opções antes de reiniciar.
-4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Attach Files**, **Read Message History** e **Manage Messages**. Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
+3. Na seção Bot, habilite **Server Members Intent** e **Message Content Intent** em Privileged Gateway Intents e salve. O segundo é necessário para reconhecer todos os comandos com prefixo `r!`. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Presence Intent não é necessário. Se aparecer `Used disallowed intents`, confira essas duas opções antes de reiniciar.
+4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Attach Files**, **Read Message History** e **Manage Messages**, **Manage Channels** (nuke) e **Ban Members** (ban). Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
 5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada e saída de membros, entrada e saída de call, mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. Você pode restringir a visualização aos administradores.
 6. No Discord, habilite **Configurações de usuário > Avançado > Modo desenvolvedor**. Clique com o botão direito no servidor, no cargo e no canal para copiar seus IDs.
 7. No terminal, dentro desta pasta, execute:
@@ -77,7 +87,7 @@ O terminal confirma a conexão e o canal de moderação recebe uma mensagem de b
 
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
 
-Os logs de limpeza estão desativados neste servidor. Para reativá-los, use `ATIVAR_LOGS_LIMPEZA=true` e informe um canal existente em `ID_CANAL_LIMPEZA`; o canal antigo foi excluído. Os avisos de limpeza nunca usam o canal de moderação ou o canal geral como alternativa.
+Para ativar os logs de limpeza, use `ATIVAR_LOGS=true` e `ATIVAR_LOGS_LIMPEZA=true` e informe um canal existente em `ID_CANAL_LIMPEZA`. Os avisos de limpeza nunca usam o canal de moderação ou o canal geral como alternativa.
 
 O terminal mostra `Logs de limpeza: desativados` quando a categoria está desligada. Variáveis definidas pelo painel da hospedagem têm prioridade sobre o `.env`.
 
@@ -87,15 +97,15 @@ As variáveis de ambiente agora usam nomes em português. Ao atualizar uma insta
 
 ## Banir um membro
 
-Use **`/ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). O comando é registrado ao iniciar, junto de `/ig`, e a confirmação é privada.
+Use **`r!ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). A confirmação é enviada por DM.
 
 Quem usa o comando e o bot precisam da permissão **Banir Membros**. O alvo precisa estar abaixo do cargo mais alto de ambos; o dono do servidor pode ignorar a própria hierarquia, mas a do bot continua valendo. Não permite banir a si mesmo, o dono ou o próprio bot. O comando só aceita membros do servidor configurado e preserva suas mensagens anteriores.
 
-O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os demais bans. O bot aparece como executor e o motivo inclui o ID de quem usou `/ban`, além do motivo informado. Não é gerado um segundo log pelo comando.
+O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os demais bans. O bot aparece como executor e o motivo inclui o ID de quem usou `r!ban`, além do motivo informado. Não é gerado um segundo log pelo comando.
 
 ## Limpar as próprias mensagens
 
-Envie **apenas** `cl` ou `tomalerda` em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens, exceto durante um bloqueio do `eliefi`; as mensagens de outras pessoas são preservadas.
+Envie **apenas** `r!cl` ou `r!tomalerda` (também aceita `cl` e `tomalerda`) em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens, exceto durante um bloqueio do `eliefi`; as mensagens de outras pessoas são preservadas.
 
 O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e remove as mensagens do autor anteriores ao comando, além do próprio comando. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
 
@@ -115,9 +125,9 @@ Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recar
 
 ## Instagram do servidor
 
-O Instagram está desativado neste servidor. O antigo canal `1577976880731259021` e o cargo `1577979049274380378` foram excluídos; para reativar, defina `ATIVAR_INSTAGRAM=true` e informe os novos IDs. `ID_CANAL_INSTAGRAM` permite escolher outro canal. Configure o novo cargo autorizado em `ID_CARGO_INSTAGRAM`. Em outros servidores, preencha as duas variáveis para ativar o recurso.
+O Instagram fica desativado até configurar os IDs do reffgirls. Para ativar, defina `ATIVAR_INSTAGRAM=true` e informe os novos IDs. `ID_CANAL_INSTAGRAM` permite escolher outro canal. Configure o novo cargo autorizado em `ID_CARGO_INSTAGRAM`. Em outros servidores, preencha as duas variáveis para ativar o recurso.
 
-Para publicar, use **`/ig midia:<arquivo> legenda:<texto>`** no canal de comandos (ou em outro canal do servidor que permita comandos). A publicação vai sempre para o canal de Instagram; a confirmação fica privada no canal de origem. Somente membros com o cargo autorizado podem publicar, mesmo que sejam administradores. O bot consulta o cargo atual no Discord a cada publicação. `midia` é obrigatória; `legenda` é opcional e tem até 2.000 caracteres. Para uma galeria, adicione as opções `midia2` até `midia10`. Mensagens comuns com anexos não são mais convertidas automaticamente. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
+Para publicar, use **`r!ig sua legenda` com os arquivos anexados à mesma mensagem** no canal de comandos (ou em outro canal do servidor que permita comandos). A publicação vai sempre para o canal de Instagram; a confirmação vai por DM. Somente membros com o cargo autorizado podem publicar, mesmo que sejam administradores. O bot consulta o cargo atual no Discord a cada publicação. Pelo menos um anexo é obrigatório; `legenda` é opcional e tem até 2.000 caracteres. Para uma galeria, anexe de 2 a 10 arquivos à mensagem do comando. Mensagens comuns com anexos não são mais convertidas automaticamente. São aceitos até 10 arquivos por postagem, de até 10 MiB cada, nos formatos PNG, JPG, WebP, GIF, MP4, WebM e MOV. A reprodução de vídeos depende do formato suportado pelo cliente do Discord. Links de Tenor, YouTube e outros sites não são convertidos em postagens; envie o arquivo da mídia.
 
 O card usa a cor `#E1306C`, ícone de Instagram rosa e `Post by @autor` no topo, mídia no centro e três botões dentro do card:
 
@@ -127,11 +137,11 @@ O card usa a cor `#E1306C`, ícone de Instagram rosa e `Post by @autor` no topo,
 
 Os cards usam **Components V2**, com Container e Media Gallery, para colocar imagens, GIFs, vídeos e botões no mesmo bloco. A API controla as margens, o tamanho dos botões, o player de vídeo e a animação de GIFs; não permite CSS arbitrário. Os componentes internos `findExportedComponentLazy(...)` não são executados pelo bot: ícones equivalentes de câmera, coração, estrela e martelo são emojis próprios da aplicação, desenhados em rosa. O código reaproveita esses emojis e cadastra os que faltarem ao iniciar. Se o cadastro estiver indisponível, usa emojis padrão e informa a falha no terminal.
 
-O bot reenvia as mídias como anexos da própria postagem e confirma o envio após salvar os dados. Se o registro falhar, tenta remover a postagem incompleta. Para remover um card, o autor usa **Configurar → Excluir postagem**; os comandos de limpeza de chat não removem cards enviados pelo bot. A legenda do `/ig` não executa comandos de limpeza.
+O bot reenvia as mídias como anexos da própria postagem e confirma o envio após salvar os dados. Se o registro falhar, tenta remover a postagem incompleta. Para remover um card, o autor usa **Configurar → Excluir postagem**; os comandos de limpeza de chat não removem cards enviados pelo bot. A legenda do `r!ig` não executa comandos de limpeza.
 
 Postagens, curtidas, favoritos e autoria ficam em `dados/instagram.json`, fora do Git. Preserve a pasta `dados` em armazenamento persistente na hospedagem e execute uma única instância do bot. Os botões continuam funcionando após reiniciar desde que o arquivo seja mantido. Excluir manualmente um card ou seu canal também remove seu registro quando o bot recebe o evento. Eventos de exclusão ocorridos enquanto o bot está desligado não são reconciliados automaticamente.
 
-No canal Instagram, o bot precisa de **Ver Canal**, **Enviar Mensagens**, **Inserir Links**, **Anexar Arquivos**, **Ler Histórico de Mensagens**. No canal de origem, os membros precisam poder usar comandos de aplicação. O bot registra ou atualiza somente `/ig` ao iniciar, sem substituir outros comandos. A restrição por cargo é validada pelo bot; o comando pode aparecer na lista para quem não tem o cargo, mas a publicação será recusada. Os ícones pertencem à aplicação, sem exigir Gerenciar Emojis do servidor. Não há integração com contas do Instagram: as postagens ficam somente no Discord.
+No canal Instagram, o bot precisa de **Ver Canal**, **Enviar Mensagens**, **Inserir Links**, **Anexar Arquivos**, **Ler Histórico de Mensagens**. No canal de origem, os membros precisam poder enviar mensagens e anexar arquivos. A restrição por cargo é validada pelo bot a cada publicação. Os ícones pertencem à aplicação, sem exigir Gerenciar Emojis do servidor. Não há integração com contas do Instagram: as postagens ficam somente no Discord.
 
 Os PNGs dos ícones estão em `assets/instagram`. Para regenerá-los no Windows: `powershell -File scripts/gerar-icones-instagram.ps1`. A hospedagem usa os PNGs já incluídos no repositório e não precisa executar esse script.
 
@@ -168,23 +178,23 @@ O canal 1579392779799232614 recebe avisos de início e encerramento normal; qued
 
 ## Mensagens do criador
 
-Use /falar canal:#canal mensagem:texto. Somente o usuário 1338565354267607182 pode enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
+Use r!falar canal:#canal mensagem:texto. Somente o usuário 1338565354267607182 pode enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
 
 
 ## Match
 
-Use `/match usuario:@pessoa` para combinar você com outra pessoa. O bot envia uma imagem com avatares, coração e medidor de 0 a 100%. É uma brincadeira: o resultado é fixo por casal, servidor e dia de São Paulo. Auto-match e bots não são aceitos. O bot precisa de Enviar Mensagens e Anexar Arquivos no canal. Execute npm install ao atualizar para instalar sharp, usado na geração das imagens.
+Use `r!match usuario:@pessoa` para combinar você com outra pessoa. O bot envia uma imagem com avatares, coração e medidor de 0 a 100%. É uma brincadeira: o resultado é fixo por casal, servidor e dia de São Paulo. Auto-match e bots não são aceitos. O bot precisa de Enviar Mensagens e Anexar Arquivos no canal. Execute npm install ao atualizar para instalar sharp, usado na geração das imagens.
 
 ## Backup seletivo de canais
 
-Somente administradores podem usar `/backup` e `/recuperar`.
+Somente administradores podem usar `r!backup` e `r!recuperar`.
 
-- `/backup canal:#canal guardar:true`: salva texto, voz ou categoria e acompanha atualizações enquanto o bot estiver online. Selecionar uma categoria salva somente ela, não seleciona automaticamente seus filhos.
-- `/backup canal:#canal guardar:false`: remove o backup e deixa de acompanhar.
-- `/backup`: lista todos os registros; `pagina:2` mostra a próxima página.
-- `/backup id:ID guardar:false`: apaga o backup de um canal que já não existe.
-- `/recuperar`: lista canais apagados com backup; aceita `pagina`.
-- `/recuperar id:ID`: recria o escolhido, com novo ID. Republica as mensagens e os anexos arquivados como mensagens do bot. Não restaura os IDs originais, convites, threads ou configurações externas de bots. Fóruns, anúncios e palcos não são suportados nesta versão.
+- `r!backup canal:#canal guardar:true`: salva texto, voz ou categoria e acompanha atualizações enquanto o bot estiver online. Selecionar uma categoria salva somente ela, não seleciona automaticamente seus filhos.
+- `r!backup canal:#canal guardar:false`: remove o backup e deixa de acompanhar.
+- `r!backup`: lista todos os registros; `pagina:2` mostra a próxima página.
+- `r!backup id:ID guardar:false`: apaga o backup de um canal que já não existe.
+- `r!recuperar`: lista canais apagados com backup; aceita `pagina`.
+- `r!recuperar id:ID`: recria o escolhido, com novo ID. Republica as mensagens e os anexos arquivados como mensagens do bot. Não restaura os IDs originais, convites, threads ou configurações externas de bots. Fóruns, anúncios e palcos não são suportados nesta versão.
 
 Nome, tópico, posição, categoria, permissões explícitas e configurações básicas de texto/voz são salvos. A categoria precisa existir ou ter sido recuperada antes dos filhos. Cargos excluídos usados nas permissões bloqueiam a restauração; o bot não remove restrições para prosseguir. O bot precisa de Gerenciar Canais e Gerenciar Cargos. Atualize as referências aos IDs antigos após recuperar.
 
@@ -192,18 +202,18 @@ Preserve `dados/backup-ID_DO_SERVIDOR.json` na hospedagem e mantenha uma só ins
 
 ## Mensagens e anexos no backup
 
-Os canais já selecionados passam a ter seu histórico acessível copiado quando esta versão iniciar. `/backup canal:#canal guardar:true` também inicia uma varredura do histórico em segundo plano. Novas mensagens e edições são salvas enquanto o bot estiver conectado; exclusões posteriores não apagam a cópia já guardada. O bot precisa de Ver Canal, Ler Histórico de Mensagens e Message Content Intent.
+Os canais já selecionados passam a ter seu histórico acessível copiado quando esta versão iniciar. `r!backup canal:#canal guardar:true` também inicia uma varredura do histórico em segundo plano. Novas mensagens e edições são salvas enquanto o bot estiver conectado; exclusões posteriores não apagam a cópia já guardada. O bot precisa de Ver Canal, Ler Histórico de Mensagens e Message Content Intent.
 
-A pasta `dados/mensagens-ID_DO_SERVIDOR/` contém o texto, autor, data, referências de respostas, JSON de embeds e os bytes de fotos, vídeos e demais arquivos anexados. Preserve toda a pasta `dados` em disco persistente, com espaço para o histórico. Não há limite total de armazenamento configurado. Downloads têm limite de 512 MiB por arquivo e prazo de 120 segundos; falhas são registradas e exibidas no resumo de `/backup`. Ativar novamente o backup tenta copiar os anexos faltantes enquanto as mensagens e arquivos ainda estiverem acessíveis.
+A pasta `dados/mensagens-ID_DO_SERVIDOR/` contém o texto, autor, data, referências de respostas, JSON de embeds e os bytes de fotos, vídeos e demais arquivos anexados. Preserve toda a pasta `dados` em disco persistente, com espaço para o histórico. Não há limite total de armazenamento configurado. Downloads têm limite de 512 MiB por arquivo e prazo de 120 segundos; falhas são registradas e exibidas no resumo de `r!backup`. Ativar novamente o backup tenta copiar os anexos faltantes enquanto as mensagens e arquivos ainda estiverem acessíveis.
 
-`/recuperar id:ID` recria o canal e republica o histórico em ordem, indicando autor e data original, sem pings. Textos longos são divididos; anexos são reenviados como arquivos em mensagens separadas. Embeds completos ficam no arquivo JSON, não são reconstruídos visualmente. Reações, figurinhas, threads e mídias externas incorporadas por links não são copiadas como arquivos. Arquivos maiores que o limite de upload informado pelo Discord ficam no disco e geram um aviso no canal; nunca são anunciados como reenviados.
+`r!recuperar id:ID` recria o canal e republica o histórico em ordem, indicando autor e data original, sem pings. Textos longos são divididos; anexos são reenviados como arquivos em mensagens separadas. Embeds completos ficam no arquivo JSON, não são reconstruídos visualmente. Reações, figurinhas, threads e mídias externas incorporadas por links não são copiadas como arquivos. Arquivos maiores que o limite de upload informado pelo Discord ficam no disco e geram um aviso no canal; nunca são anunciados como reenviados.
 
-O processo usa checkpoints para retomar com `/recuperar id:ID_ORIGINAL`, sem repetir envios confirmados. Se um envio teve resultado incerto (timeout ou queda antes de salvar a confirmação), a retomada bloqueia para revisão manual do checkpoint e do canal. A confirmação privada pode expirar em históricos muito longos; consulte os logs para o andamento. O canal recuperado herda o arquivo do histórico para permitir backups futuros.
+O processo usa checkpoints para retomar com `r!recuperar id:ID_ORIGINAL`, sem repetir envios confirmados. Se um envio teve resultado incerto (timeout ou queda antes de salvar a confirmação), a retomada bloqueia para revisão manual do checkpoint e do canal. A confirmação privada pode expirar em históricos muito longos; consulte os logs para o andamento. O canal recuperado herda o arquivo do histórico para permitir backups futuros.
 
 `guardar:false` remove o backup selecionado e seus arquivos locais, depois de interromper a captura. Cópias herdadas por canais recuperados são independentes. Mensagens ou arquivos apagados antes de serem copiados não podem ser recuperados. Não apague o canal original enquanto o resumo indicar cópia em andamento ou falhas.
 
 ## Backup de categoria inteira
 
-Use `/backupgeral categoria_id:ID_DA_CATEGORIA`. Somente administradores podem executar. Salva a categoria e seleciona todos os seus canais atuais de texto e voz para guardar estrutura, mensagens e anexos. Históricos são copiados em segundo plano, um canal de cada vez; acompanhe com `/backup` e aguarde a conclusão antes de apagar canais. Canais sem acesso, de tipos não suportados ou com recuperação pendente são informados na resposta e não são incluídos nesta operação.
+Use `r!backupgeral categoria_id:ID_DA_CATEGORIA`. Somente administradores podem executar. Salva a categoria e seleciona todos os seus canais atuais de texto e voz para guardar estrutura, mensagens e anexos. Históricos são copiados em segundo plano, um canal de cada vez; acompanhe com `r!backup` e aguarde a conclusão antes de apagar canais. Canais sem acesso, de tipos não suportados ou com recuperação pendente são informados na resposta e não são incluídos nesta operação.
 
-Canais criados ou movidos para a categoria posteriormente exigem executar `/backupgeral` novamente. Outros backups existentes são preservados. Para excluir um canal da seleção, use `/backup canal:#canal guardar:false`; executar o backup geral novamente o seleciona de novo se ele continuar na categoria. A recuperação continua sendo feita por `/recuperar`, recuperando a categoria antes de seus filhos.
+Canais criados ou movidos para a categoria posteriormente exigem executar `r!backupgeral` novamente. Outros backups existentes são preservados. Para excluir um canal da seleção, use `r!backup canal:#canal guardar:false`; executar o backup geral novamente o seleciona de novo se ele continuar na categoria. A recuperação continua sendo feita por `r!recuperar`, recuperando a categoria antes de seus filhos.

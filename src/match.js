@@ -23,6 +23,7 @@ export function criarComandoMatch() {
 }
 
 export async function registrarComandoMatch(cliente, configuracao) {
+  if (configuracao.usarPrefixo) return;
   const servidor = await cliente.guilds.fetch(configuracao.idServidor);
   await servidor.commands.create(criarComandoMatch().toJSON());
 }
@@ -91,7 +92,7 @@ export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar
   return async function aoMatch(interacao) {
     if (!interacao.isChatInputCommand() || interacao.commandName !== 'match') return;
     if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
-      await interacao.reply({ content: 'Use /match no servidor configurado.', flags: MessageFlags.Ephemeral }); return;
+      await interacao.reply({ content: 'Use r!match no servidor configurado.', flags: MessageFlags.Ephemeral }); return;
     }
     const primeiro = interacao.user;
     const segundo = interacao.options.getUser('usuario', true);
@@ -120,7 +121,7 @@ export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar
       await interacao.editReply({ content: `💘 <@${primeiro.id}> + <@${segundo.id}> — **${porcentagem}%**\n${fraseMatch(porcentagem)}`,
         files: [new AttachmentBuilder(imagem, { name: 'match.png', description: `Medidor de match: ${porcentagem}% — só por diversão.` })], allowedMentions: { parse: [] } });
     } catch (erro) {
-      registrarErro('Falha no comando /match', erro);
+      registrarErro('Falha no comando r!match', erro);
       try {
         if (interacao.deferred) await interacao.editReply({ content: resultado ? `${resultado}\nA imagem não ficou disponível a tempo, mas esse é o resultado do match.` : 'Não consegui gerar o match. Tente novamente em instantes.', allowedMentions: { parse: [] } });
         else await interacao.reply({ content: 'Não consegui gerar o match.', flags: MessageFlags.Ephemeral });

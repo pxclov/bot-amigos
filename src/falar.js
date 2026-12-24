@@ -9,6 +9,7 @@ export function criarComandoFalar() {
 }
 
 export async function registrarComandoFalar(cliente, configuracao) {
+  if (configuracao.usarPrefixo) return;
   const servidor = await cliente.guilds.fetch(configuracao.idServidor);
   await servidor.commands.create(criarComandoFalar().toJSON());
 }
@@ -44,7 +45,7 @@ export function criarManipuladorFalar({ configuracao, registrarErro }) {
       enviada = await canal.send({ content: texto, allowedMentions: { parse: [] }, nonce: interacao.id, enforceNonce: true });
       await interacao.editReply({ content: `Mensagem enviada: https://discord.com/channels/${interacao.guildId}/${canal.id}/${enviada.id}`, allowedMentions: { parse: [] } });
     } catch (erro) {
-      registrarErro('Falha no comando /falar', erro);
+      registrarErro('Falha no comando r!falar', erro);
       const content = enviada ? 'A mensagem foi enviada, mas não consegui confirmar. Confira o canal antes de repetir.'
         : 'Não consegui confirmar o envio. Confira o canal e as permissões do bot antes de tentar novamente.';
       try {

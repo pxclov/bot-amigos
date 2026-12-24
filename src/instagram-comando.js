@@ -11,6 +11,7 @@ export function criarComandoInstagram() {
 }
 
 export async function registrarComandoInstagram(cliente, configuracao) {
+  if (configuracao.usarPrefixo) return;
   const servidor = await cliente.guilds.fetch(configuracao.idServidor);
   if (!configuracao.idCanalInstagram) {
     const comandos = await servidor.commands.fetch();
@@ -18,6 +19,6 @@ export async function registrarComandoInstagram(cliente, configuracao) {
     if (comando) await servidor.commands.delete(comando.id);
     return;
   }
-  // Criar pelo nome atualiza apenas /ig, preservando os outros comandos da aplicação.
+  // Criar pelo nome atualiza apenas r!ig, preservando os outros comandos da aplicação.
   await servidor.commands.create(criarComandoInstagram().toJSON());
 }

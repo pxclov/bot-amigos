@@ -59,14 +59,14 @@ function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', a
 }
 
 testar('ambos os comandos sem barra removem apenas mensagens próprias e o comando', async () => {
-  for (const conteudo of ['cl', 'tomalerda', '  CL  ', 'TOMALERDA']) {
+  for (const conteudo of ['cl', 'tomalerda', '  CL  ', 'TOMALERDA', 'r!cl', 'r!tomalerda', ' R!CL ']) {
     const cenario = prepararCenario({ quantidade: 8 });
     await cenario.executar({ ...cenario.comando, content: conteudo });
     verificar.deepEqual([...cenario.apagadas].sort(), ['1', '1000', '3', '5', '7']);
     verificar.ok([...cenario.historico.values()].every(mensagem => mensagem.author.id === 'outro'));
     verificar.equal(cenario.registros[0].categoria, 'limpeza');
     verificar.equal(cenario.registros[0].dados.fields[2].value, '5');
-    verificar.equal(cenario.registros[0].dados.fields[3].value, conteudo.trim().toLowerCase());
+    verificar.equal(cenario.registros[0].dados.fields[3].value, conteudo.trim().toLowerCase().replace(/^r!/, ''));
     verificar.equal(cenario.avisos.length, 0);
   }
 });

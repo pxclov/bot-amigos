@@ -1,4 +1,4 @@
-import { EmbedBuilder, Events, PermissionFlagsBits } from 'discord.js';
+import { EmbedBuilder, Events, PermissionFlagsBits, MessageFlags } from 'discord.js';
 import { criarCliente } from './cliente.js';
 import { prepararIconesBot, logComIcone } from './icones.js';
 import { lerConfiguracao, VARIAVEIS_CANAIS_LOGS } from './config.js';
@@ -14,6 +14,8 @@ import { criarManipuladorFalar, registrarComandoFalar } from './falar.js';
 import { criarManipuladorMatch, registrarComandoMatch } from './match.js';
 import { criarBackup, criarDadosBackup } from './backup.js';
 import { criarBackupMensagens } from './backup-mensagens.js';
+import { criarManipuladorPrefixo, removerComandosBarra } from './prefixo.js';
+import { criarManipuladorNuke } from './nuke.js';
 
 let configuracao;
 let bloqueios;
@@ -49,11 +51,13 @@ async function enviarLog(dados, categoria = 'moderacao') {
 async function validarServidor() {
   const servidor = await cliente.guilds.fetch(configuracao.idServidor);
   const membroBot = await servidor.members.fetchMe();
-  const cargo = await servidor.roles.fetch(configuracao.idCargoMembro);
-  if (!cargo || cargo.id === servidor.id || cargo.managed) throw new Error('ID_CARGO_MEMBRO precisa ser um cargo comum, como Membro.');
-  if (!membroBot.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('O bot precisa de Gerenciar Cargos.');
-  if (!cargo.editable) throw new Error('Coloque o cargo do bot acima do cargo Membro na lista de cargos.');
-  if (!membroBot.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
+  if (configuracao.idCargoMembro) {
+    const cargo = await servidor.roles.fetch(configuracao.idCargoMembro);
+    if (!cargo || cargo.id === servidor.id || cargo.managed) throw new Error('ID_CARGO_MEMBRO precisa ser um cargo comum, como Membro.');
+    if (!membroBot.permissions.has(PermissionFlagsBits.ManageRoles)) throw new Error('O bot precisa de Gerenciar Cargos.');
+    if (!cargo.editable) throw new Error('Coloque o cargo do bot acima do cargo Membro na lista de cargos.');
+  }
+  if (Object.values(configuracao.idsCanaisLogs).some(Boolean) && !membroBot.permissions.has(PermissionFlagsBits.ViewAuditLog)) throw new Error('O bot precisa de Ver Registro de Auditoria para os logs de moderação.');
   await validarCanais({ cliente, servidor, membroBot, configuracao, registrarErro });
 }
 
@@ -65,6 +69,7 @@ const mensagensBackup = criarBackupMensagens({ pasta: resolve(`dados/mensagens-$
   idServidor: configuracao.idServidor, registrarErro });
 const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, mensagens: mensagensBackup });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
+const aoNuke = criarManipuladorNuke({ configuracao, registrarErro });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {
   cliente.on(evento, (...argumentos) => {
@@ -79,13 +84,22 @@ observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAud
 observarEvento(Events.MessageCreate, mensagensBackup.guardar);
 observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(mensagem));
 observarEvento(Events.MessageCreate, aoReceberComando);
-observarEvento(Events.InteractionCreate, async interacao => {
+async function executarComando(interacao) {
+  if (interacao.isChatInputCommand() && interacao.commandName === 'nuke') { await aoNuke(interacao); return; }
   if (await backup.aoInteragir(interacao)) return;
   if (interacao.isChatInputCommand() && interacao.commandName === 'match') { await aoMatch(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'falar') { await aoFalar(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'ban') await aoBanir(interacao);
   else if (interacao.isChatInputCommand()) await instagram.aoPublicar(interacao);
   else await instagram.aoInteragir(interacao);
+}
+observarEvento(Events.MessageCreate, criarManipuladorPrefixo({ configuracao, executar: executarComando, registrarErro }));
+observarEvento(Events.InteractionCreate, async interacao => {
+  if (interacao.isChatInputCommand()) {
+    await interacao.reply({ content: 'Os comandos agora usam r! no chat. Use r!ajuda.', flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await executarComando(interacao);
 });
 observarEvento(Events.MessageDelete, instagram.aoExcluirMensagem);
 observarEvento(Events.MessageBulkDelete, async mensagens => {
@@ -107,22 +121,17 @@ cliente.once(Events.ClientReady, async () => {
   try {
     await validarServidor();
     await prepararIconesBot(cliente, registrarErro);
-    const servidor = await cliente.guilds.fetch(configuracao.idServidor);
-    // Remove comandos legados da economia após atualizar a hospedagem.
-    const comandos = await servidor.commands.fetch();
-    for (const comando of comandos.values()) {
-      if (['saldo', 'cargo'].includes(comando.name)) await comando.delete();
-    }
     await registrarComandoBan(cliente, configuracao);
     await registrarComandoFalar(cliente, configuracao);
     await registrarComandoMatch(cliente, configuracao);
     await backup.preparar(cliente);
+    await removerComandosBarra(cliente, configuracao);
     try { await instagram.preparar(cliente); }
     catch (erro) {
       configuracao.idCanalInstagram = null;
       registrarErro('Instagram indisponível nesta execução', erro);
     }
-    console.log(`Bot conectado como ${cliente.user.tag}. Cargo automático ativo; logs conforme a configuração.`);
+    console.log(`reffgirls conectado como ${cliente.user.tag}. Prefixo: r!; cargo automático ${configuracao.idCargoMembro ? 'ativo' : 'desativado'}; logs conforme a configuração.`);
     console.log(`Logs de limpeza: ${configuracao.idsCanaisLogs.limpeza ?? 'desativados'}`);
     console.log(`Logs de mute: ${configuracao.idsCanaisLogs.voz ?? 'desativados'}`);
     if (!configuracao.idCanalInstagram) console.log('Instagram desativado.');

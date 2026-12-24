@@ -17,6 +17,7 @@ export function criarManipuladores({ configuracao, enviarLog, registrarErro, ago
   const registrarLog = (categoria, titulo, cor, campos) => enviarLog({ title: titulo, color: cor, fields: campos }, categoria);
 
   async function atribuirCargo(membro) {
+    if (!configuracao.idCargoMembro) return false;
     if (membro.roles.cache.has(configuracao.idCargoMembro)) return true;
     if (membro.pending || cargosPendentes.has(membro.id)) return false;
     cargosPendentes.add(membro.id);
@@ -42,7 +43,7 @@ export function criarManipuladores({ configuracao, enviarLog, registrarErro, ago
       const cargoAtribuido = await atribuirCargo(membro);
       await registrarLog('entrada', 'Membro entrou no servidor', VERDE, [
         campo('Membro', pessoa(membro.id, membro.user)),
-        campo('Cargo', membro.pending ? 'Aguardando aceitar as regras do servidor.' :
+        campo('Cargo', !configuracao.idCargoMembro ? 'Cargo automático desativado.' : membro.pending ? 'Aguardando aceitar as regras do servidor.' :
           cargoAtribuido ? `<@&${configuracao.idCargoMembro}>` : 'Cargo não atribuído neste evento; confira eventuais erros acima.'),
       ]);
     },
