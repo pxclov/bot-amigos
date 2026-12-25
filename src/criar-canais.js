@@ -8,7 +8,7 @@ const CANAIS_LOGS = {
   moderacao: '・bans', convite: '・convite',
 };
 const NOME_INSTAGRAM = 'insta';
-const NOMES_SO_POR_ID = { voz: 'mute', limpeza: 'limpeza', status: 'status' };
+const NOMES_SO_POR_ID = { voz: 'mute', limpeza: 'limpeza', status: 'status', nuke: 'nuke', backup: 'backup' };
 const PERMISSOES_LOG = ['ViewChannel', 'SendMessages', 'EmbedLinks'];
 const PERMISSOES_INSTAGRAM = [...PERMISSOES_LOG, 'AttachFiles', 'ReadMessageHistory'];
 const TODAS_CATEGORIAS = [...Object.keys(CANAIS_LOGS), 'instagram'];

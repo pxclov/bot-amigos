@@ -72,6 +72,11 @@ export function lerConfiguracao(ambiente = process.env) {
   if ((idCanalInstagram && !idCargoInstagram) || (idCargoInstagram && !/^\d{17,20}$/.test(idCargoInstagram))) {
     throw new Error('Preencha ID_CARGO_INSTAGRAM com o ID do cargo autorizado a usar r!ig.');
   }
+  for (const [categoria, chave] of [['nuke', 'ID_CANAL_NUKE'], ['backup', 'ID_CANAL_BACKUP']]) {
+    const id = ambiente[chave]?.trim();
+    if (id && !/^\d{17,20}$/.test(id)) throw new Error(`${chave} deve ser um ID do Discord.`);
+    if (id && logsAtivos) idsCanaisLogs[categoria] = id;
+  }
   const canalStatus = ambiente.ID_CANAL_STATUS?.trim() || (ambiente.ID_SERVIDOR.trim() === '1555405459920392223' ? '1579392779799232614' : null);
   if (canalStatus && !/^\d{17,20}$/.test(canalStatus)) throw new Error('ID_CANAL_STATUS deve ser um ID do Discord.');
   if (canalStatus && logsAtivos) idsCanaisLogs.status = canalStatus;

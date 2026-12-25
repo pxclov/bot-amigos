@@ -61,7 +61,7 @@ export function copiarCanal(canal) {
     salvoEm: Date.now(), pendente: false, restauradoId: null };
 }
 
-export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
+export function criarBackup({ dados, configuracao, registrarErro, mensagens, enviarLog = async () => {} }) {
   const ocupados = new Set();
   function atualizar(canal) {
     if (canal.guildId !== configuracao.idServidor || !TIPOS.includes(canal.type)) return;
@@ -82,6 +82,12 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
     async aoInteragir(interacao) {
       if (!interacao.isChatInputCommand() || !['backup', 'backupgeral', 'recuperar'].includes(interacao.commandName)) return false;
       const responder = (content, tipo = 'aviso') => interacao.editReply({ content: mensagemComIcone(content, tipo), allowedMentions: { parse: [] } });
+      async function registrarAcao(titulo, alvo) {
+        try { await enviarLog({ title: titulo, color: 0x5865f2,
+          responsavel: { id: interacao.user.id, user: interacao.user },
+          fields: [{ name: 'Canal / categoria', value: String(alvo) }] }, 'backup'); }
+        catch (erro) { registrarErro('Falha no log de backup', erro); }
+      }
       let chave;
       try {
         if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
@@ -118,6 +124,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
             else selecionados.push(canal);
           }
           dados.salvarVarios([copiarCanal(categoria), ...selecionados.map(copiarCanal)]);
+          await registrarAcao("Backup de categoria ativado (histórico em andamento)", idCategoria);
           const detalhes = ignorados.length ? `\nNão incluídos (${ignorados.length}):\n${ignorados.slice(0, 15).join('\n')}${ignorados.length > 15 ? '\nOutros canais também não foram incluídos; confira as permissões e os tipos.' : ''}` : '';
           await responder(`Backup da categoria <#${idCategoria}> ativado, com **${selecionados.length} canais**. O histórico e os anexos serão copiados em segundo plano. Consulte r!backup para acompanhar.${detalhes}\nCanais criados ou movidos para a categoria depois precisam de uma nova execução do comando.`, 'backup');
           // Copia um canal de cada vez para não baixar dezenas de históricos simultaneamente.
@@ -140,7 +147,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
               const salvo = dados.obter(alvo);
               if (!salvo || salvo.idServidor !== servidor.id) { await responder('Esse canal não tem backup.'); return true; }
               if (salvo.pendente) { await responder('Há uma recuperação pendente. Confira o servidor e o arquivo de backup antes de remover o registro.'); return true; }
-              dados.remover(alvo); await mensagens?.remover(alvo); await responder('Backup e arquivos removidos. Esse canal não será mais guardado.', 'limpeza'); return true;
+              dados.remover(alvo); await mensagens?.remover(alvo); await registrarAcao("Backup removido", alvo); await responder('Backup e arquivos removidos. Esse canal não será mais guardado.', 'limpeza'); return true;
             }
             if (dados.obter(alvo)?.pendente) { await responder('Esse backup tem recuperação pendente e precisa ser revisado.'); return true; }
             const canal = canais.get(alvo);
@@ -152,6 +159,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
               }
             }
             dados.salvar(copiarCanal(canal));
+            await registrarAcao("Backup ativado (histórico em andamento)", canal.id);
             await responder(`Backup de <#${canal.id}> ativado. O texto e os anexos serão guardados. A cópia do histórico acessível está em andamento; consulte r!backup para ver o progresso.`, 'backup');
             mensagens?.capturar(canal).catch(erro => registrarErro(`Falha no histórico do canal ${canal.id}`, erro));
             return true;
@@ -162,6 +170,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
           if (!mensagens) return;
           await responder(`Canal disponível: <#${destino.id}>. Republicação das mensagens iniciada em segundo plano. Elas serão enviadas pelo bot com autor e data indicados.`, 'recuperar');
           mensagens.restaurar(origem, destino, interacao.attachmentSizeLimit).then(async resultado => {
+            await registrarAcao("Republicação do histórico concluída", `${destino.id}: ${resultado.mensagens} mensagens; ${resultado.falhas} anexos com falha`);
             await responder(`Recuperação concluída em <#${destino.id}>: ${resultado.mensagens} mensagens arquivadas processadas; ${resultado.falhas} anexos não puderam ser reenviados. Atualize as configurações que usam o ID antigo.`, 'recuperar');
           }).catch(erro => registrarErro(`Falha ao republicar histórico ${origem}; use r!recuperar id:${origem} para retomar após conferir o erro`, erro));
         }
@@ -215,6 +224,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens }) {
           }
           dados.salvar({ ...salvo, pendente: false, restauradoId: novo.id });
           dados.salvar(copiarCanal(novo));
+          await registrarAcao("Canal recuperado do backup", `${id} → ${novo.id}`);
           if (mensagens) await republicar(id, novo);
           else await responder(`Canal recriado: <#${novo.id}>. Novo ID: ${novo.id}. Atualize referências ao ID antigo na configuração dos bots.`, 'recuperar');
           return true;

@@ -66,9 +66,9 @@ const aoBanir = criarManipuladorBan({ configuracao, registrarErro });
 const aoFalar = criarManipuladorFalar({ configuracao, registrarErro });
 const mensagensBackup = criarBackupMensagens({ pasta: resolve(`dados/mensagens-${configuracao.idServidor}`), dados: dadosBackup,
   idServidor: configuracao.idServidor, registrarErro });
-const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, mensagens: mensagensBackup });
+const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, enviarLog, mensagens: mensagensBackup });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
-const nuke = criarManipuladorNuke({ configuracao, registrarErro });
+const nuke = criarManipuladorNuke({ configuracao, registrarErro, enviarLog });
 const gestorCanais = criarGestorCanais({ configuracao, estadoLogs, registrarErro, ligarInstagram: () => instagram.preparar(cliente) });
 const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
 function observarEvento(evento, manipulador) {

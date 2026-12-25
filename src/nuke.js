@@ -4,7 +4,7 @@ import { mensagemComIcone } from './icones.js';
 
 const SEM_MENCOES = { allowedMentions: { parse: [] } };
 
-export function criarManipuladorNuke({ configuracao, registrarErro, prazo }) {
+export function criarManipuladorNuke({ configuracao, registrarErro, prazo, enviarLog = async () => {} }) {
   const emAndamento = new Set();
   const confirmacoes = criarConfirmacoes({ registrarErro, prazo });
 
@@ -40,6 +40,10 @@ export function criarManipuladorNuke({ configuracao, registrarErro, prazo }) {
       etapa = 'excluir';
       await canal.delete(motivo);
       etapa = 'avisar';
+      try { await enviarLog({ title: 'Nuke concluído', color: 0xed4245,
+        responsavel: { id: interacao.user.id, user: interacao.user },
+        fields: [{ name: 'Canal antigo', value: idCanal }, { name: 'Canal novo', value: novo.id }] }, 'nuke'); }
+      catch (erroLog) { registrarErro('Falha no log de nuke', erroLog); }
       // O comando e o aviso sumiram com o canal antigo; a confirmação só cabe no novo.
       await novo.send({ content: mensagemComIcone('Canal recriado. O histórico anterior foi apagado. O canal tem um novo ID; atualize as configurações de logs ou Instagram que apontavam para o antigo.', 'limpeza'), ...SEM_MENCOES });
     } catch (erro) {
