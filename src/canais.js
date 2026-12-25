@@ -1,5 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { VARIAVEIS_CANAIS_LOGS } from './config.js';
+import { COMO_RESOLVER, listarNoTerminal, quemMaisVe } from './privacidade.js';
 
 export async function obterCanalTexto(cliente, idServidor, idCanal, variavel) {
   let canal;
@@ -15,18 +16,21 @@ export async function obterCanalTexto(cliente, idServidor, idCanal, variavel) {
   return canal;
 }
 
-export async function validarCanais({ cliente, servidor, membroBot, configuracao, registrarErro }) {
+// Devolve o problema que impede o canal de receber logs, ou null. Usa só o cache do discord.js.
+export function avaliarCanalLog(canal, membroBot) {
+  const ausente = ['ViewChannel', 'SendMessages', 'EmbedLinks']
+    .find(permissao => !canal.permissionsFor(membroBot)?.has(PermissionFlagsBits[permissao]));
+  if (ausente) return { motivo: `permissão ausente ${ausente} para o bot` };
+  const quem = quemMaisVe(canal, membroBot);
+  return quem.length ? { quem, motivo: `o canal ${canal.name} é visível para ${listarNoTerminal(quem)}. ${COMO_RESOLVER}` } : null;
+}
+
+export async function validarCanais({ cliente, servidor, membroBot, configuracao, estadoLogs, registrarErro }) {
+  await estadoLogs.validarTudo();
   for (const [categoria, idCanal] of Object.entries(configuracao.idsCanaisLogs)) {
-    if (!idCanal) continue;
-    try {
-      const canal = await obterCanalTexto(cliente, configuracao.idServidor, idCanal, VARIAVEIS_CANAIS_LOGS[categoria]);
-      for (const permissao of ['ViewChannel', 'SendMessages', 'EmbedLinks']) {
-        if (!canal.permissionsFor(membroBot)?.has(PermissionFlagsBits[permissao])) {
-          throw new Error(`${VARIAVEIS_CANAIS_LOGS[categoria]}=${idCanal}: permissão ausente ${permissao}.`);
-        }
-      }
-    } catch (erro) {
-      registrarErro(`Log de ${categoria} desativado nesta execução`, erro);
+    // Só um canal que não existe mais perde o destino; os outros voltam sozinhos quando forem corrigidos.
+    if (idCanal && estadoLogs.situacao(idCanal).invalido) {
+      registrarErro(`Log de ${categoria} sem destino`, new Error(`${VARIAVEIS_CANAIS_LOGS[categoria] ?? 'ID_CANAL_STATUS'}=${idCanal}: confira o ID na hospedagem.`));
       configuracao.idsCanaisLogs[categoria] = null;
     }
   }

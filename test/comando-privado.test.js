@@ -1,116 +1,94 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Collection, MessageFlags } from 'discord.js';
-import { criarComandosPrivados } from '../src/comando-privado.js';
-import { criarManipuladorPrefixo } from '../src/prefixo.js';
-import { criarManipuladorFalar, ID_CRIADOR } from '../src/falar.js';
+import { MessageFlags } from 'discord.js';
+import { criarConfirmacoes } from '../src/comando-privado.js';
 
-const configuracao = { idServidor: 'servidor' };
 const esperar = ms => new Promise(resolver => setTimeout(resolver, ms));
 
-function cenario(content, executar, prazo) {
-  const c = { chat: [], apagadas: [], respostas: [], formularios: [], dms: [], erros: [], execucoes: [] };
-  const registrarErro = (contexto, erro) => c.erros.push(`${contexto}: ${erro.message}`);
-  const autor = { id: ID_CRIADOR, send: async dados => c.dms.push(dados) };
-  const guild = { channels: { fetch: async id => ({ id, type: 0 }) } };
-  const mensagem = { id: '123', guildId: 'servidor', guild, author: autor, client: {}, attachments: new Map(), content,
-    channel: { send: async dados => { c.chat.push(dados); return { delete: async () => c.apagadas.push('botao') }; } },
-    delete: async () => c.apagadas.push('comando') };
-  const privados = criarComandosPrivados({ registrarErro, prazo });
-  c.receber = () => criarManipuladorPrefixo({ configuracao, registrarErro, privados,
-    executar: executar ?? (async interacao => { c.execucoes.push(interacao); await interacao.deferReply(); }) })(mensagem);
-  c.interagir = (extra = {}) => {
-    const interacao = { customId: 'cmd:abrir:123', user: autor, guild, guildId: 'servidor', channelId: 'canal', deferred: false, replied: false,
-      reply: async dados => { interacao.replied = true; c.respostas.push(dados); },
-      deferReply: async dados => { interacao.deferred = true; c.respostas.push(dados); },
-      editReply: async dados => c.respostas.push(dados), showModal: async modal => c.formularios.push(modal.toJSON()), ...extra };
-    return privados.aoInteragir(interacao);
-  };
+async function cenario({ prazo, falhaAviso, falhaClique } = {}) {
+  const c = { confirmados: 0, avisos: [], edicoes: [], atualizacoes: [], respostas: [], erros: [] };
+  const confirmacoes = criarConfirmacoes({ registrarErro: (_, erro) => c.erros.push(erro), prazo });
+  const interacao = { id: '123', user: { id: 'autor' }, reply: async dados => {
+    c.avisos.push(dados);
+    return { edit: async novos => { if (falhaAviso) throw falhaAviso; c.edicoes.push(novos); } };
+  } };
+  await confirmacoes.abrir({ interacao, conteudo: 'Apagar?', rotulo: 'Apagar', cancelado: 'Cancelado.', expirado: 'Expirou.',
+    aoConfirmar: async () => { c.confirmados++; } });
+  c.botoes = c.avisos[0].components[0].toJSON().components;
+  c.clicar = (indice, extra = {}) => confirmacoes.aoInteragir({ customId: c.botoes[indice].custom_id, user: { id: 'autor' },
+    update: async dados => { if (falhaClique) throw falhaClique; c.atualizacoes.push(dados); }, reply: async dados => c.respostas.push(dados), ...extra });
   return c;
 }
 
-test('comando só roda após o clique do autor, em privado, e some do chat', async () => {
-  for (const comando of ['nuke', 'canais', 'backup', 'recuperar', 'falar <#123456789012345678> oi', 'backupgeral 123456789012345678']) {
-    const c = cenario(`r!${comando}`);
-    await c.receber();
-    assert.equal(c.execucoes.length, 0);
-    assert.equal(c.chat.length, 1);
-    assert.deepEqual(c.apagadas, ['comando']);
-    await c.interagir({ user: { id: 'outro' } });
-    assert.match(c.respostas[0].content, /Só quem enviou/);
-    assert.equal(c.execucoes.length, 0);
-    await Promise.all([c.interagir(), c.interagir()]);
-    assert.equal(c.execucoes.length, 1);
-    assert.equal(c.execucoes[0].commandName, comando.split(' ')[0]);
-    assert.deepEqual(c.apagadas, ['comando', 'botao']);
-    assert.ok(c.respostas.every(dados => dados.flags === MessageFlags.Ephemeral));
-    assert.deepEqual(c.erros, []);
-  }
+test('confirmação mostra a ação e Cancelar, sem mencionar ninguém', async () => {
+  const c = await cenario();
+  assert.deepEqual(c.botoes.map(botao => botao.label), ['Apagar', 'Cancelar']);
+  assert.deepEqual(c.avisos[0].allowedMentions, { parse: [] });
+  await c.clicar(1);
 });
 
-test('ajuda aparece só para quem pediu', async () => {
-  const c = cenario('r!ajuda');
-  await c.receber();
-  assert.doesNotMatch(c.chat[0].content, /comandos\*\*/);
-  await c.interagir();
-  assert.match(c.respostas[0].content, /reffgirls — comandos/);
-  assert.equal(c.respostas[0].flags, MessageFlags.Ephemeral);
+test('só o autor confirma ou cancela; o clique de outra pessoa não gasta o pedido', async () => {
+  const c = await cenario();
+  for (const botao of [0, 1]) await c.clicar(botao, { user: { id: 'outro' } });
+  assert.equal(c.confirmados, 0);
+  assert.deepEqual(c.atualizacoes, []);
+  assert.ok(c.respostas.every(dados => /Só quem enviou/.test(dados.content) && dados.flags === MessageFlags.Ephemeral));
+  await c.clicar(0);
+  assert.equal(c.confirmados, 1);
 });
 
-test('falar sozinho abre o formulário e publica o que foi preenchido', async () => {
-  const envios = [];
-  const canal = { id: '9', guildId: 'servidor', type: 0, permissionsFor: () => ({ has: () => true }),
-    send: async dados => { envios.push(dados); return { id: 'm' }; } };
-  const c = cenario('r!falar', criarManipuladorFalar({ configuracao, registrarErro: (_, erro) => { throw erro; } }));
-  await c.receber();
-  await c.interagir();
-  const [canalCampo, textoCampo] = c.formularios[0].components.map(item => item.component);
-  assert.deepEqual([canalCampo.type, canalCampo.channel_types, textoCampo.type, textoCampo.max_length], [8, [0], 4, 2000]);
-  const guild = { channels: { fetch: async () => canal }, members: { fetchMe: async () => ({}) } };
-  await c.interagir({ customId: 'cmd:form:123', guild, fields: {
-    getSelectedChannels: () => new Collection([['9', canal]]), getTextInputValue: () => 'linha 1\nlinha 2' } });
-  assert.equal(envios[0].content, 'linha 1\nlinha 2');
-  assert.match(c.respostas.at(-1).content, /Mensagem enviada/);
+test('cliques simultâneos e repetidos executam uma vez e os botões saem', async () => {
+  const c = await cenario();
+  await Promise.all([c.clicar(0), c.clicar(0), c.clicar(1)]);
+  await c.clicar(0);
+  assert.equal(c.confirmados, 1);
+  assert.deepEqual(c.atualizacoes, [{ content: 'Processando…', components: [], allowedMentions: { parse: [] } }]);
+  assert.equal(c.respostas.length, 3);
 });
 
-test('ban e backupgeral usam seletores e campo opcional vazio vira null', async () => {
-  const ban = cenario('r!ban');
-  await ban.receber();
-  await ban.interagir();
-  assert.deepEqual(ban.formularios[0].components.map(item => [item.component.type, item.component.required]), [[5, true], [4, false]]);
-  await ban.interagir({ customId: 'cmd:form:123', fields: {
-    getSelectedUsers: () => new Collection([['7', { id: '7' }]]), getTextInputValue: () => '' } });
-  assert.equal(ban.execucoes[0].options.getUser('usuario').id, '7');
-  assert.equal(ban.execucoes[0].options.getString('motivo'), null);
-  const geral = cenario('r!backupgeral');
-  await geral.receber();
-  await geral.interagir();
-  assert.deepEqual(geral.formularios[0].components[0].component.channel_types, [4]);
-  await geral.interagir({ customId: 'cmd:form:123', fields: { getSelectedChannels: () => new Collection([['8', { id: '8' }]]) } });
-  assert.equal(geral.execucoes[0].options.getString('categoria_id'), '8');
+test('cancelar não executa e tira os botões', async () => {
+  const c = await cenario();
+  await c.clicar(1);
+  await c.clicar(0);
+  assert.equal(c.confirmados, 0);
+  assert.equal(c.atualizacoes[0].content, 'Cancelado.');
+  assert.deepEqual(c.atualizacoes[0].components, []);
 });
 
-test('botão expira sozinho e avisa quem clicar depois', async () => {
-  const c = cenario('r!nuke', undefined, 5);
-  await c.receber();
+test('expirar não executa, tira os botões e recusa cliques atrasados', async () => {
+  const c = await cenario({ prazo: 5 });
   await esperar(30);
-  assert.deepEqual(c.apagadas, ['comando', 'botao']);
-  await c.interagir();
-  assert.match(c.respostas[0].content, /não está mais ativo/);
-  assert.equal(c.execucoes.length, 0);
+  assert.equal(c.edicoes[0].content, 'Expirou.');
+  assert.deepEqual(c.edicoes[0].components, []);
+  await c.clicar(0);
+  assert.equal(c.confirmados, 0);
+  assert.match(c.respostas[0].content, /não está mais ativa/);
 });
 
-test('resposta privada perdida confirma por DM; outras falhas não', async () => {
-  const executar = async interacao => { await interacao.deferReply(); await interacao.editReply({ content: 'Concluído' }); };
-  for (const [code, dms] of [[50027, 1], [10003, 1], [50013, 0]]) {
-    const c = cenario('r!nuke', executar);
-    await c.receber();
-    await c.interagir({ editReply: async () => { throw Object.assign(new Error('falhou'), { code }); } });
-    assert.equal(c.dms.length, dms);
-    if (dms) assert.equal(c.dms[0].content, 'Concluído');
-  }
+test('depois do clique o prazo não altera mais a mensagem', async () => {
+  const c = await cenario({ prazo: 10 });
+  await c.clicar(0);
+  await esperar(30);
+  assert.deepEqual(c.edicoes, []);
+});
+
+test('expirar em um canal ou mensagem que já sumiu não vira erro no terminal', async () => {
+  const c = await cenario({ prazo: 5, falhaAviso: Object.assign(new Error('sumiu'), { code: 10008 }) });
+  await esperar(30);
+  assert.deepEqual(c.erros, []);
+});
+
+test('se o Discord recusar o clique, nada é executado', async () => {
+  const c = await cenario({ falhaClique: new Error('rede') });
+  await c.clicar(0);
+  assert.equal(c.confirmados, 0);
+  assert.equal(c.erros.length, 1);
+  assert.match(c.edicoes[0].content, /Nada foi feito/);
+  assert.deepEqual(c.edicoes[0].components, []);
 });
 
 test('botões de outros recursos passam adiante', async () => {
-  assert.equal(await cenario('r!nuke').interagir({ customId: 'ig:curtir:1' }), false);
+  const confirmacoes = criarConfirmacoes({ registrarErro() {} });
+  assert.equal(await confirmacoes.aoInteragir({ customId: 'ig:curtir:1' }), false);
+  assert.equal(await confirmacoes.aoInteragir({}), false);
 });

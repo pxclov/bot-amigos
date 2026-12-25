@@ -23,7 +23,7 @@ O prefixo é **`r!`**. Use `r!ajuda` no chat para consultar os comandos. Exemplo
 - `r!ban @pessoa motivo do banimento`
 - `r!match @pessoa`
 - `r!canais` — somente administradores; cria os canais de log e de Instagram que faltam e passa a usá-los na hora.
-- `r!nuke` — somente administradores; recria o canal de texto atual com o mesmo nome, categoria e permissões e apaga o histórico original. O canal passa a ter outro ID. Atualize os destinos de logs e Instagram se apontavam para ele; backups existentes continuam recuperáveis pelo ID original.
+- `r!nuke` — somente administradores; pede confirmação e então recria o canal de texto atual com o mesmo nome, categoria e permissões e apaga o histórico original. O canal passa a ter outro ID. Atualize os destinos de logs e Instagram se apontavam para ele; backups existentes continuam recuperáveis pelo ID original.
 - `r!backup #canal true`, `r!backup #canal false`, `r!backup pagina:2`
 - `r!backupgeral ID_DA_CATEGORIA`, `r!recuperar`, `r!recuperar ID_DO_BACKUP`
 - `r!ig` abre o painel de postagem: escolha a legenda e depois mande a foto, o GIF ou o vídeo no chat.
@@ -31,7 +31,9 @@ O prefixo é **`r!`**. Use `r!ajuda` no chat para consultar os comandos. Exemplo
 
 Também aceita opções nomeadas, como `r!backup canal:#canal guardar:false`. Use aspas para valores de várias palavras antes de outras opções. Os comandos antigos sem prefixo de limpeza continuam compatíveis.
 
-**As respostas são privadas**: o bot apaga a mensagem do comando e mostra um botão; ao clicar, só quem enviou o comando vê a resposta, e o botão some. O comando só é executado depois do clique, e o botão expira em 5 minutos (o Discord só permite mensagem privada em resposta a um clique). `r!ban`, `r!falar` e `r!backupgeral` enviados sozinhos abrem um formulário para preencher. Cada comando continua conferindo as próprias permissões. Se a resposta privada se perder (canal apagado pelo `r!nuke` ou mais de 15 minutos de espera), a confirmação vai por DM. Quando falta algo no comando, o bot diz o que falta e mostra um exemplo. O resultado do `r!match` aparece no chat para todos; botões e formulários do Instagram continuam funcionando. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
+**As respostas são diretas**: o comando executa ao ser enviado e o bot responde à própria mensagem, no mesmo canal, visível para todos, sem botão, sem DM e sem notificar ninguém. O comando e a resposta não são apagados. Quando a operação demora, a resposta começa como “Processando…” e é editada com o resultado. Cada comando continua conferindo as próprias permissões. Quando falta algo, o bot diz o que falta e mostra um exemplo; é o que acontece ao enviar `r!ban`, `r!falar` ou `r!backupgeral` sozinhos. Exceções: `r!ig` tem painel próprio, e `cl`, `tomalerda` e `eliefi` apagam mensagens, como descrito abaixo. Os comandos com barra deste bot são removidos na inicialização do servidor configurado.
+
+**`r!nuke` é o único que pede confirmação.** O bot responde avisando que vai apagar todo o histórico e recriar o canal, com os botões **Apagar histórico** e **Cancelar**. Só quem enviou o comando pode clicar, em até 1 minuto; depois disso os botões somem. Cancelar ou deixar o prazo passar não altera o canal. A permissão de Administrador e as permissões do bot são conferidas antes do aviso e de novo no clique, e cliques repetidos executam uma vez só. A confirmação final aparece no canal novo. Se algo falhar no meio, o bot diz até onde chegou e não tenta de novo sozinho. Um pedido aberto não sobrevive ao reinício do bot; basta enviar `r!nuke` outra vez.
 
 O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID também no painel da hospedagem. Até informar os novos cargos e canais, use `ATIVAR_CARGO_AUTOMATICO=false`, `ATIVAR_LOGS=false` e `ATIVAR_INSTAGRAM=false`. Para ativar, preencha os IDs correspondentes e mude as opções para `true`. O arquivo `.env` local não é enviado ao GitHub; variáveis da hospedagem têm prioridade.
 
@@ -41,7 +43,7 @@ O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID t
 2. Abra o [Discord Developer Portal](https://discord.com/developers/applications), crie uma aplicação e abra a seção **Bot**.
 3. Na seção Bot, habilite **Server Members Intent** e **Message Content Intent** em Privileged Gateway Intents e salve. O segundo é necessário para reconhecer todos os comandos com prefixo `r!`. Copie o token usando Reset Token, se necessário. Guarde o token somente no arquivo `.env`; não o envie em chats nem publique no GitHub. Presence Intent não é necessário. Se aparecer `Used disallowed intents`, confira essas duas opções antes de reiniciar.
 4. Em **OAuth2 > URL Generator**, selecione o escopo **bot** e as permissões **Manage Roles**, **View Audit Log**, **View Channels**, **Send Messages**, **Embed Links**, **Attach Files**, **Read Message History** e **Manage Messages**, **Manage Channels** (nuke) e **Ban Members** (ban). Abra o link gerado e adicione o bot ao servidor. Se o bot já está no servidor, ajuste essas permissões no cargo e nos canais.
-5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada e saída de membros, entrada e saída de call, mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. Você pode restringir a visualização aos administradores.
+5. No servidor, crie o cargo **Membro** e coloque o cargo do bot **acima dele**. Crie os canais de texto para entrada e saída de membros, entrada e saída de call, mute e moderação. Em todos eles, permita que o bot veja o canal, envie mensagens e insira links/embeds. **Os canais de log precisam ser visíveis somente para o bot e administradores**; o bot recusa os que outras pessoas conseguem ver.
 6. No Discord, habilite **Configurações de usuário > Avançado > Modo desenvolvedor**. Clique com o botão direito no servidor, no cargo e no canal para copiar seus IDs.
 7. No terminal, dentro desta pasta, execute:
 
@@ -97,6 +99,20 @@ Com `ATIVAR_LOGS=true`, os IDs de entrada, saída, entrada e saída de call, mod
 
 Canais existentes nunca são duplicados nem alterados. Os de log criados pelo bot ficam visíveis somente para administradores, na mesma categoria dos outros logs; o do Instagram segue as permissões do servidor. O tópico do canal criado permite reconhecê-lo após renomear ou reiniciar, então não apague esse texto. Mute e limpeza não são criados: exigem um ID.
 
+### Privacidade dos logs
+
+Um log só é enviado se apenas o bot e administradores conseguirem ver o canal. Vale para todas as categorias, incluindo mute, limpeza e status, com canal achado pelo nome, pelo tópico ou informado por ID. O bot confere `@everyone`, cada cargo, as permissões individuais, o que vem da categoria e as próprias permissões. Outro bot sem Administrador também conta como alguém de fora. O canal do Instagram pode ser público.
+
+O resultado fica em memória (`src/estado-logs.js`): cada canal está **seguro**, **inseguro** ou **pendente**, e só o seguro recebe logs. Enviar ou descartar um log não consulta permissões no Discord. O bot confere de novo:
+
+- **Quando algo muda:** permissões, categoria ou exclusão do canal, cargos, dono do servidor, o próprio bot ou alguém com permissão individual. O canal fica pendente na hora e é conferido 1 segundo depois, juntando mudanças próximas. Normalmente os dados do evento bastam; o que faltar é consultado.
+- **A cada 5 minutos, ao iniciar, ao reconectar e em `r!canais`:** consulta completa, com 3 chamadas mais uma por membro com permissão individual, para todos os canais juntos.
+- **Depois de uma falha:** nova tentativa em 30 segundos. Uma aprovação vale no máximo 6 minutos.
+
+Enquanto o canal não estiver seguro, os logs dele são descartados: não vão para outro canal, não ficam guardados e não são reenviados. O terminal mostra canal, categorias e motivo quando a situação muda, sem o conteúdo. O bot não muda permissões nem cria um substituto. Para resolver, negue **Ver Canal** para `@everyone` e retire **Ver Canal** dos cargos e membros que não são administradores; os logs voltam sem reiniciar.
+
+**Limitação:** a proteção não é instantânea nem absoluta. Entre a mudança no Discord e a chegada do evento ao bot, um log ainda pode sair. Se um evento se perder, a mudança só é percebida na conferência de 5 minutos. Quem ganha acesso ao canal também vê os logs antigos que já estavam nele.
+
 Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
 
 Para ativar os logs de limpeza, use `ATIVAR_LOGS=true` e `ATIVAR_LOGS_LIMPEZA=true` e informe um canal existente em `ID_CANAL_LIMPEZA`. Os avisos de limpeza nunca usam o canal de moderação ou o canal geral como alternativa.
@@ -109,30 +125,11 @@ As variáveis de ambiente agora usam nomes em português. Ao atualizar uma insta
 
 ## Banir um membro
 
-Use **`r!ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). Enviar só `r!ban` abre um formulário. A confirmação aparece somente para quem usou o comando.
+Use **`r!ban usuario:@membro`**. Opcionalmente, preencha `motivo` (até 400 caracteres). Enviar só `r!ban` mostra um exemplo de uso. A confirmação aparece como resposta ao comando, no mesmo canal.
 
 Quem usa o comando e o bot precisam da permissão **Banir Membros**. O alvo precisa estar abaixo do cargo mais alto de ambos; o dono do servidor pode ignorar a própria hierarquia, mas a do bot continua valendo. Não permite banir a si mesmo, o dono ou o próprio bot. O comando só aceita membros do servidor configurado e preserva suas mensagens anteriores.
 
 O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os demais bans. O bot aparece como executor e o motivo inclui o ID de quem usou `r!ban`, além do motivo informado. Não é gerado um segundo log pelo comando.
-
-## Ovocoins (guardadas, desligadas)
-
-**O sistema está desligado.** O código fica em `src/ovocoins*.js`, sem rodar: não há baús, ganho por call, `r!saldo` nem `r!cargo`, e os saldos em `dados/` não são lidos nem alterados. Para ligar, coloque `ATIVAR_OVOCOINS=true` no `.env`, confira se o canal dos baús ainda existe (ou informe outro em `ID_CANAL_BAUS`) e reinicie o bot. Para desligar de novo, apague a linha ou use `false`; ao reiniciar, o bot remove `r!saldo` e `r!cargo` do servidor. O texto abaixo descreve o funcionamento quando ligado.
-
-- **Call:** cada hora completa acumulada rende **10 ovocoins**. Duas sessões de 30 minutos somam uma hora. Conta qualquer canal de voz, inclusive sozinho, mutado, ensurdecido ou AFK; bots não ganham moedas.
-- **Baús:** aparecem no `・sms` (`1579309049588219905`) em intervalos sorteados entre **30 e 60 minutos**. O primeiro membro a clicar em **Abrir baú** recebe de **5 a 20 ovocoins**. Só há um vencedor; cada baú expira no horário previsto para o próximo.
-- **Saldo:** `r!saldo` mostra, em privado, suas moedas, tempo acumulado e progresso para a próxima recompensa.
-- **Cargo:** `r!cargo nome:Seu nome cor:#E1306C` custa **200 ovocoins**, cria o cargo e o atribui ao comprador. O nome pode ter até 100 caracteres; a cor aceita seis dígitos hexadecimais, com ou sem `#`. É uma compra permanente, limitada a um cargo por membro. O bot não concede permissões, não torna o cargo mencionável e não promove a posição dele. A cor visível do membro depende dos cargos acima; a moderação pode ajustar a posição conforme as regras do servidor.
-
-Para mudar o nome da moeda, coloque `TrocarNomeCoin=nome novo` no `.env` e reinicie o bot. O nome aparece nos baús, em `r!saldo`, em `r!cargo` e no registro de auditoria, com até 30 caracteres; vazio, volta a ser `ovocoins`. Os saldos não mudam.
-
-`ID_CANAL_BAUS` permite trocar o canal de drops. Neste servidor há um destino padrão; em outro, essa variável é obrigatória ao ligar as ovocoins. O bot precisa ver o canal, enviar mensagens e inserir links/embeds. Para entregar cargos, precisa de **Gerenciar Cargos**, com seu cargo acima da última posição. Os comandos ficam disponíveis com prefixo quando a economia está ligada.
-
-Tempo e drops são verificados a cada 30 segundos, portanto a recompensa pode aparecer até 30 segundos depois do prazo. Apenas o tempo observado enquanto o bot está conectado conta; ele não estima tempo offline. Ao iniciar ou reconectar, quem já estiver em call começa a contar a partir desse momento, mantendo o progresso anteriormente salvo. Desligamentos normais salvam o progresso; uma queda abrupta pode perder até o último intervalo não salvo. Após ficar offline, o bot agenda um novo intervalo, sem soltar baús acumulados.
-
-Saldos, tempo, compras e vencedor do baú ficam em `dados/ovocoins-ID_DO_SERVIDOR.json`, fora do Git. **Preserve a pasta `dados` na hospedagem e execute uma única instância do bot.** A moeda é apenas interna ao servidor, sem integração com dinheiro real.
-
-Uma compra interrompida mantém as 200 moedas reservadas e pode ser retomada com `r!cargo`, sem novo débito, ou cancelada com `r!cargo cancelar:true`. O cancelamento remove o cargo incompleto antes de devolver a reserva. Cargos alterados pela moderação exigem revisão da equipe. Uma compra concluída não pode ser reembolsada pelo comando; se a equipe excluir o cargo depois, o bot não o recria automaticamente.
 
 ## Limpar as próprias mensagens
 
@@ -150,7 +147,7 @@ Somente os usuários `1390601734132596837` e `530971580780511244` podem enviar `
 
 O prazo começa após validar as permissões do bot, antes de iniciar a limpeza. Cada novo `eliefi` autorizado que iniciar uma limpeza renova os 10 minutos. Se a limpeza falhar depois da ativação, o bloqueio permanece até expirar. Limpezas de outros usuários que já estavam em andamento são interrompidas antes de novas exclusões; requisições já enviadas ao Discord podem concluir.
 
-O bloqueio termina ao completar os 10 minutos ou quando o canal é excluído. Um nuke que apaga e recria o chat produz um novo ID, que não herda o bloqueio. Apagar apenas as mensagens, sem excluir o canal, não é tratado como nuke. Não há um comando de nuke implementado neste bot.
+O bloqueio termina ao completar os 10 minutos ou quando o canal é excluído. Um nuke que apaga e recria o chat, como o `r!nuke`, produz um novo ID, que não herda o bloqueio. Apagar apenas as mensagens, sem excluir o canal, não é tratado como nuke.
 
 Os bloqueios são salvos em `dados/bloqueios-limpeza.json`, fora do Git, e recarregados ao reiniciar. Mantenha a pasta `dados` em armazenamento persistente na hospedagem e execute uma única instância do bot. Se a hospedagem apagar essa pasta em um novo deploy, os bloqueios salvos também serão perdidos. Um arquivo inválido impede a inicialização e gera um erro no terminal, em vez de liberar silenciosamente os usuários.
 
@@ -209,7 +206,7 @@ O canal 1579392779799232614 recebe avisos de início e encerramento normal; qued
 
 ## Mensagens pelo bot
 
-Use r!falar canal:#canal mensagem:texto. Enviar só r!falar abre um formulário. Somente os usuários 1338565354267607182 e 682723079079854124 podem enviar. O bot publica em canais de texto do servidor configurado e confirma em privado. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
+Use r!falar canal:#canal mensagem:texto. Enviar só r!falar mostra um exemplo de uso. Somente os usuários 1338565354267607182 e 682723079079854124 podem enviar. O bot publica em canais de texto do servidor configurado e confirma respondendo ao comando. Limite de 2.000 caracteres; menções não disparam notificações. Outros usuários podem ver o comando, mas não conseguem executá-lo.
 
 
 ## Match
@@ -239,7 +236,7 @@ A pasta `dados/mensagens-ID_DO_SERVIDOR/` contém o texto, autor, data, referên
 
 `r!recuperar id:ID` recria o canal e republica o histórico em ordem, indicando autor e data original, sem pings. Textos longos são divididos; anexos são reenviados como arquivos em mensagens separadas. Embeds completos ficam no arquivo JSON, não são reconstruídos visualmente. Reações, figurinhas, threads e mídias externas incorporadas por links não são copiadas como arquivos. Arquivos maiores que o limite de upload informado pelo Discord ficam no disco e geram um aviso no canal; nunca são anunciados como reenviados.
 
-O processo usa checkpoints para retomar com `r!recuperar id:ID_ORIGINAL`, sem repetir envios confirmados. Se um envio teve resultado incerto (timeout ou queda antes de salvar a confirmação), a retomada bloqueia para revisão manual do checkpoint e do canal. A confirmação privada pode expirar em históricos muito longos; consulte os logs para o andamento. O canal recuperado herda o arquivo do histórico para permitir backups futuros.
+O processo usa checkpoints para retomar com `r!recuperar id:ID_ORIGINAL`, sem repetir envios confirmados. Se um envio teve resultado incerto (timeout ou queda antes de salvar a confirmação), a retomada bloqueia para revisão manual do checkpoint e do canal. A resposta ao comando é atualizada quando a republicação termina; se o bot reiniciar antes, consulte os logs. O canal recuperado herda o arquivo do histórico para permitir backups futuros.
 
 `guardar:false` remove o backup selecionado e seus arquivos locais, depois de interromper a captura. Cópias herdadas por canais recuperados são independentes. Mensagens ou arquivos apagados antes de serem copiados não podem ser recuperados. Não apague o canal original enquanto o resumo indicar cópia em andamento ou falhas.
 

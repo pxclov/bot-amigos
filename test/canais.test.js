@@ -35,19 +35,19 @@ function cenario() {
   const cliente = { channels: { fetch: async id => {
     consultas.push(id);
     if (id === 'apagado') throw Object.assign(new Error('Unknown Channel'), { code: 10003 });
-    return { id, guildId: 'servidor', type: ChannelType.GuildText, permissionsFor: () => ({ has: () => id !== 'sem-permissao' }) };
+    return { id, guildId: 'servidor', type: ChannelType.GuildText, permissionsFor: () => ({ has: () => true }) };
   } } };
   const configuracao = { idServidor: 'servidor', idsCanaisLogs: { entrada: 'valido', saida: 'apagado',
     moderacao: 'sem-permissao', voz: null, limpeza: null }, idCanalInstagram: null };
   const servidor = { roles: { fetch: async () => null } };
-  return { cliente, configuracao, servidor, membroBot: {}, registrarErro: (...valores) => erros.push(valores), consultas, erros };
+  const estadoLogs = { validarTudo: async () => {}, situacao: id => ({ estado: id === 'valido' ? 'seguro' : 'inseguro', invalido: id === 'apagado' }) };
+  return { cliente, estadoLogs, configuracao, servidor, membroBot: {}, registrarErro: (...valores) => erros.push(valores), consultas, erros };
 }
 
 testar('canais de logs ausentes não derrubam inicialização nem redirecionam logs para outro canal', async () => {
   const c = cenario(); await validarCanais(c);
-  verificar.deepEqual(c.configuracao.idsCanaisLogs, { entrada: 'valido', saida: null, moderacao: null, voz: null, limpeza: null });
-  verificar.deepEqual(c.consultas, ['valido', 'apagado', 'sem-permissao']);
-  verificar.equal(c.erros.length, 2);
+  verificar.deepEqual(c.configuracao.idsCanaisLogs, { entrada: 'valido', saida: null, moderacao: 'sem-permissao', voz: null, limpeza: null });
+  verificar.equal(c.erros.length, 1);
   verificar.match(c.erros[0][1].message, /ID_CANAL_SAIDA=apagado/);
 });
 

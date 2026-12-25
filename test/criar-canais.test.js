@@ -10,7 +10,8 @@ function cenario({ admin = true, canais = [], logsAtivos = true, instagramAtivo 
   const criados = [], respostas = [], erros = [];
   const guardados = new Collection();
   const adicionar = dados => {
-    const canal = { type: ChannelType.GuildText, topic: null, parentId: null, permissionsFor: () => ({ has: () => !dados.semPermissao }), ...dados };
+    const canal = { type: ChannelType.GuildText, topic: null, parentId: null, permissionsFor: () => ({ has: () => !dados.semPermissao }),
+      guild: { id: 'servidor', roles: { cache: new Collection() } }, permissionOverwrites: { cache: new Collection() }, ...dados };
     guardados.set(canal.id, canal);
     return canal;
   };
@@ -30,8 +31,10 @@ function cenario({ admin = true, canais = [], logsAtivos = true, instagramAtivo 
     } } };
   const interacao = { guildId: 'servidor', guild: servidor, user: { id: 'autor' },
     deferReply: async () => {}, editReply: async ({ content }) => respostas.push(content) };
+  // A privacidade tem testes próprios; aqui todo canal passa.
+  const estadoLogs = { validarTudo: async () => {}, validarPendentes: async () => {}, situacao: () => ({ estado: 'seguro' }) };
   let instagramLigado = 0;
-  const gestor = criarGestorCanais({ configuracao, registrarErro: (...erro) => erros.push(erro), ligarInstagram: async () => { instagramLigado++; } });
+  const gestor = criarGestorCanais({ configuracao, estadoLogs, registrarErro: (...erro) => erros.push(erro), ligarInstagram: async () => { instagramLigado++; } });
   return { gestor, configuracao, servidor, membroBot, interacao, criados, respostas, erros, guardados, instagramLigado: () => instagramLigado };
 }
 

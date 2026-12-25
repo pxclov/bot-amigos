@@ -4,28 +4,29 @@ import { criarComandoFalar } from './falar.js';
 import { criarComandoMatch } from './match.js';
 import { criarComandosBackup } from './backup.js';
 import { criarComandoInstagram } from './instagram-comando.js';
-import { criarComandosPrivados } from './comando-privado.js';
 
 export const PREFIXO = 'r!';
-// O resultado do match é para todos; o r!ig tem painel próprio. Os demais respondem só a quem clicou.
-const SEM_BOTAO = new Set(['match', 'ig']);
+const MEGA = 1024 * 1024;
+// Limite de anexo do bot conforme o nível de impulso do servidor.
+const LIMITES_UPLOAD = { 2: 50 * MEGA, 3: 100 * MEGA };
 const COMANDOS = [criarComandoBan(), criarComandoFalar(), criarComandoMatch(),
   ...criarComandosBackup(), criarComandoInstagram()].map(comando => comando.toJSON());
-const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'saldo', 'cargo', 'nuke', 'canais']);
+// Comandos com barra removidos do Discord ao iniciar; saldo e cargo são de um recurso que não existe mais.
+const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'nuke', 'canais', 'saldo', 'cargo']);
 const AJUDA = '**reffgirls — comandos**\n'
   + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` · `r!canais` (administradores)\n'
   + '`r!backup #canal true` · `r!backup #canal false` · `r!backup pagina:2`\n'
   + '`r!backupgeral ID_DA_CATEGORIA` · `r!recuperar` · `r!recuperar ID_DO_BACKUP`\n'
   + '`r!ig` abre o painel para postar no insta (quando configurado)\n'
   + '`r!falar #canal texto` (contas autorizadas) · `r!cl` · `r!tomalerda` · `r!eliefi`\n'
-  + '`r!ban`, `r!falar` e `r!backupgeral` sozinhos abrem um painel para preencher.\n'
-  + 'Clique no botão que aparece: só você vê a resposta.';
+  + '`r!ban`, `r!falar` e `r!backupgeral` sozinhos mostram um exemplo de uso.\n'
+  + 'O bot responde à sua mensagem, no mesmo canal. `r!nuke` pede confirmação antes de apagar.';
 
 const USOS = {
   ban: '`r!ban @pessoa motivo`', match: '`r!match @pessoa`', nuke: '`r!nuke`', canais: '`r!canais`',
   ig: '`r!ig`',
   falar: '`r!falar #canal texto`', backup: '`r!backup #canal true`', backupgeral: '`r!backupgeral ID_DA_CATEGORIA`',
-  recuperar: '`r!recuperar ID_DO_BACKUP`', cargo: '`r!cargo nome:Seu nome cor:#E1306C`', saldo: '`r!saldo`',
+  recuperar: '`r!recuperar ID_DO_BACKUP`',
 };
 
 // Erros de quem digitou o comando: a mensagem pode ser mostrada no chat.
@@ -107,86 +108,82 @@ export async function interpretarArgumentos(esquema, texto, mensagem) {
   return Object.fromEntries(['getUser', 'getChannel', 'getString', 'getBoolean', 'getInteger', 'getAttachment'].map(nome => [nome, obter]));
 }
 
+const paraEditar = dados => {
+  const { flags, ...resto } = typeof dados === 'string' ? { content: dados } : dados;
+  return { ...resto, allowedMentions: { parse: [], repliedUser: false } };
+};
+// Se o comando já tiver sido apagado, a resposta sai mesmo assim, sem o vínculo.
+const responderAoComando = (mensagem, dados) => mensagem.reply({ ...paraEditar(dados), failIfNotExists: false });
+
+// r!ig com a mídia na mesma mensagem confirma por DM; com a DM fechada, no chat, pois a postagem já é pública.
+async function confirmarInstagram(mensagem, dados) {
+  if (!(Number(dados.flags ?? 0) & MessageFlags.Ephemeral)) return mensagem.channel.send(paraEditar(dados));
+  try { return await mensagem.author.send(paraEditar(dados)); }
+  catch (erro) {
+    if (erro.code !== 50007) throw erro;
+    return mensagem.channel.send(paraEditar(dados));
+  }
+}
+
+// Dá à mensagem do comando o mesmo formato de interação que os comandos já usam.
 export function criarRespostaMensagem(mensagem, comando, opcoes) {
   let resposta;
-  let privada = false;
-  const limpar = dados => {
-    const { flags, ...resto } = typeof dados === 'string' ? { content: dados } : dados;
-    return { ...resto, allowedMentions: { parse: [] } };
-  };
-  let avisoDmEnviado = false;
-  const enviar = async dados => {
-    if (!privada) return mensagem.channel.send(limpar(dados));
-    try { return await mensagem.author.send(limpar(dados)); }
-    catch (erro) {
-      // A postagem do r!ig já é pública; sem DM, a confirmação pode aparecer no chat.
-      if (erro.code === 50007 && comando === 'ig') {
-        privada = false;
-        return mensagem.channel.send(limpar(dados));
-      }
-      if (erro.code === 50007) erro.avisado = true;
-      if (erro.code === 50007 && !avisoDmEnviado) {
-        avisoDmEnviado = true;
-        await mensagem.channel.send({ content: 'Habilite mensagens diretas deste servidor para receber a resposta privada e tente novamente.', allowedMentions: { parse: [] } });
-      }
-      throw erro;
-    }
+  const enviar = dados => {
+    if (comando === 'ig') return confirmarInstagram(mensagem, dados);
+    if (comando === 'match') return mensagem.channel.send(paraEditar(dados));
+    return responderAoComando(mensagem, dados);
   };
   return {
     id: mensagem.id, client: mensagem.client, guild: mensagem.guild, guildId: mensagem.guildId,
     channel: mensagem.channel, channelId: mensagem.channelId, user: mensagem.author, member: mensagem.member,
+    attachmentSizeLimit: LIMITES_UPLOAD[mensagem.guild?.premiumTier] ?? 10 * MEGA,
     mensagemComando: mensagem, commandName: comando, options: opcoes, deferred: false, replied: false,
     isChatInputCommand: () => true, isButton: () => false,
     async deferReply(dados = {}) {
-      privada = Boolean(Number(dados.flags ?? 0) & MessageFlags.Ephemeral);
-      resposta = await enviar({ content: 'Processando…' });
+      resposta = await enviar({ content: 'Processando…', flags: dados.flags });
       this.deferred = true;
     },
     async reply(dados) {
-      privada = Boolean(Number(dados.flags ?? 0) & MessageFlags.Ephemeral);
       resposta = await enviar(dados);
       this.replied = true;
       return resposta;
     },
     async editReply(dados) {
-      if (!resposta) throw new Error('Não foi possível abrir a resposta. Habilite mensagens diretas do servidor.');
-      await resposta.edit(limpar(dados));
+      try { await resposta.edit(paraEditar(dados)); }
+      catch (erro) {
+        if (erro.code !== 10008 || comando === 'ig') throw erro;
+        // Alguém apagou a resposta: o resultado sai em outra, sem refazer a operação.
+        resposta = await enviar(dados);
+      }
       this.replied = true;
       return resposta;
     },
-    async followUp(dados) { return enviar(dados); },
+    followUp: enviar,
   };
 }
 
-export function criarManipuladorPrefixo({ configuracao, executar, registrarErro, comandosExtras = [],
-  privados = criarComandosPrivados({ registrarErro }) }) {
-  const esquemas = new Map([...COMANDOS, ...comandosExtras, { name: 'nuke' }, { name: 'canais' }].map(item => [item.name, item]));
+export function criarManipuladorPrefixo({ configuracao, executar, registrarErro }) {
+  const esquemas = new Map([...COMANDOS, { name: 'nuke' }, { name: 'canais' }].map(item => [item.name, item]));
   return async mensagem => {
     if (mensagem.guildId !== configuracao.idServidor || mensagem.author.bot || mensagem.webhookId) return;
     const correspondencia = /^r!([^\s]+)(?:\s+([\s\S]*))?$/i.exec(mensagem.content.trim());
     if (!correspondencia) return;
     const nome = correspondencia[1].toLowerCase();
     if (['cl', 'tomalerda', 'eliefi'].includes(nome)) return; // O manipulador de limpeza já atende esses comandos.
+    let interacao;
     try {
-      if (['ajuda', 'help'].includes(nome)) {
-        await privados.abrir({ mensagem, nome: 'ajuda', opcoes: {}, executar: interacao => interacao.reply({ content: AJUDA }) });
-        return;
-      }
+      if (['ajuda', 'help'].includes(nome)) { await responderAoComando(mensagem, { content: AJUDA }); return; }
       const esquema = esquemas.get(nome);
-      if (!esquema) { await mensagem.channel.send({ content: 'Comando desconhecido. Use r!ajuda.', allowedMentions: { parse: [] } }); return; }
-      const texto = correspondencia[2] ?? '';
-      const privado = !SEM_BOTAO.has(nome);
-      const preencher = privado && !texto && esquema.options?.some(opcao => opcao.required);
-      const opcoes = preencher ? null : await interpretarArgumentos(esquema, texto, mensagem);
-      if (privado) { await privados.abrir({ mensagem, nome, esquema, opcoes, executar }); return; }
-      await executar(criarRespostaMensagem(mensagem, nome, opcoes));
+      if (!esquema) { await responderAoComando(mensagem, { content: 'Comando desconhecido. Use r!ajuda.' }); return; }
+      interacao = criarRespostaMensagem(mensagem, nome, await interpretarArgumentos(esquema, correspondencia[2] ?? '', mensagem));
+      await executar(interacao);
     } catch (erro) {
       registrarErro(`Falha em r!${nome}`, erro);
-      if (erro.avisado) return;
       const content = erro instanceof ErroArgumento
         ? `${erro.message}${USOS[nome] ? `\nUse assim: ${USOS[nome]}.` : ' Use r!ajuda.'}`
         : `Deu um erro inesperado em r!${nome}. O motivo está nos logs da hospedagem.`;
-      await mensagem.channel.send({ content, allowedMentions: { parse: [] } });
+      if (interacao?.deferred) await interacao.editReply({ content });
+      else await responderAoComando(mensagem, { content });
     }
   };
 }
