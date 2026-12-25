@@ -64,7 +64,7 @@ test('confirmado, clona antes de excluir e confirma somente no canal novo', asyn
   const c = contexto();
   await (await c.pedir())(0);
   assert.deepEqual(c.acoes, ['clone', 'posicao', 'delete', 'aviso']);
-  assert.match(c.noNovo[0].content, /histórico anterior foi apagado[^]*novo ID/);
+  assert.match(c.noNovo[0].content, /Canal recriado por <@[^>]+>\./);
   assert.deepEqual(c.noNovo[0].allowedMentions, { parse: [] });
   assert.deepEqual(c.textos, ['Processando…']);
   assert.deepEqual(c.erros, []);

@@ -45,7 +45,7 @@ export function criarManipuladorNuke({ configuracao, registrarErro, prazo, envia
         fields: [{ name: 'Canal antigo', value: idCanal }, { name: 'Canal novo', value: novo.id }] }, 'nuke'); }
       catch (erroLog) { registrarErro('Falha no log de nuke', erroLog); }
       // O comando e o aviso sumiram com o canal antigo; a confirmação só cabe no novo.
-      await novo.send({ content: mensagemComIcone('Canal recriado. O histórico anterior foi apagado. O canal tem um novo ID; atualize as configurações de logs ou Instagram que apontavam para o antigo.', 'limpeza'), ...SEM_MENCOES });
+      await novo.send({ content: mensagemComIcone(`Canal recriado por <@${interacao.user.id}>.`, 'limpeza'), ...SEM_MENCOES });
     } catch (erro) {
       registrarErro(etapa === 'avisar' ? `r!nuke recriou o canal como ${novo.id}, mas não conseguiu avisar nele` : 'Falha em r!nuke', erro);
       if (etapa === 'avisar') return;
