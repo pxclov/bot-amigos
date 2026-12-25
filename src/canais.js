@@ -1,5 +1,5 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { VARIAVEIS_CANAIS_LOGS } from './config.js';
+import { VARIAVEIS_CANAIS_LOGS, VARIAVEIS_SO_POR_ID } from './config.js';
 import { COMO_RESOLVER, listarNoTerminal, quemMaisVe } from './privacidade.js';
 
 export async function obterCanalTexto(cliente, idServidor, idCanal, variavel) {
@@ -30,7 +30,7 @@ export async function validarCanais({ cliente, servidor, membroBot, configuracao
   for (const [categoria, idCanal] of Object.entries(configuracao.idsCanaisLogs)) {
     // Só um canal que não existe mais perde o destino; os outros voltam sozinhos quando forem corrigidos.
     if (idCanal && estadoLogs.situacao(idCanal).invalido) {
-      registrarErro(`Log de ${categoria} sem destino`, new Error(`${VARIAVEIS_CANAIS_LOGS[categoria] ?? 'ID_CANAL_STATUS'}=${idCanal}: confira o ID na hospedagem.`));
+      registrarErro(`Log de ${categoria} sem destino`, new Error(`${VARIAVEIS_CANAIS_LOGS[categoria] ?? VARIAVEIS_SO_POR_ID[categoria]}=${idCanal}: confira o ID na hospedagem.`));
       configuracao.idsCanaisLogs[categoria] = null;
     }
   }

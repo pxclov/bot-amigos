@@ -36,7 +36,7 @@ testar('src/index.js inicia sem a economia, usa o Instagram público, não manda
   const { stdout } = await promisify(execFile)(process.execPath,
     ['--import', new URL('./apoio/iniciar-sem-rede.js', import.meta.url).href, join(raiz, 'src', 'index.js')],
     { cwd: pasta, timeout: 30_000, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TOKEN_DISCORD: 'token-de-teste',
-      ID_SERVIDOR: IDS.servidor, ATIVAR_CARGO_AUTOMATICO: 'false', ATIVAR_LOGS: 'true', ID_CANAL_SAIDA: '110000000000000004', ATIVAR_LOGS_VOZ: 'false',
+      ID_SERVIDOR: IDS.servidor, ATIVAR_CARGO_AUTOMATICO: 'false', ATIVAR_LOGS: 'true', ID_CANAL_SAIDA: '110000000000000004', ID_CANAL_MENSAGENS: '110000000000000005', ATIVAR_LOGS_VOZ: 'false',
       ATIVAR_LOGS_LIMPEZA: 'false', ATIVAR_INSTAGRAM: 'true', ID_CARGO_INSTAGRAM: IDS.cargoComum, ATIVAR_OVOCOINS: 'true' } });
   const resultado = JSON.parse(stdout.slice(stdout.indexOf('RESULTADO ') + 'RESULTADO '.length));
   verificar.ok(resultado.logs.some(linha => /reffgirls conectado como/.test(linha)), resultado.logs.join('\n'));
@@ -50,6 +50,14 @@ testar('src/index.js inicia sem a economia, usa o Instagram público, não manda
   verificar.equal(readFileSync(saldos, 'utf8'), 'histórico');
 
   const { comandos, canais } = resultado;
+  const registros = `/channels/${canais.mensagens}/messages`;
+  verificar.deepEqual([comandos.editada, comandos.apagada].map(lista => lista.map(({ rota, body }) => [rota, body.embeds[0].title])),
+    [[[registros, '📋 Mensagem editada']], [[registros, '📋 Mensagem apagada']]]);
+  // TXT, exclusões e resumo, sem um log para cada mensagem que a própria limpeza apagou.
+  verificar.deepEqual(comandos.limpeza.map(({ method, rota }) => method === 'POST' && rota === registros ? 'registro' : 'exclusão').filter((item, i, lista) => item !== lista[i - 1]),
+    ['registro', 'exclusão', 'registro']);
+  verificar.deepEqual(readdirSync(join(pasta, 'dados', 'temporarios-limpeza')), []);
+
   const [ajuda] = comandos.ajuda;
   verificar.deepEqual([comandos.ajuda.length, ajuda.rota], [1, `/channels/${canais.publico}/messages`]);
   verificar.deepEqual(ajuda.body.message_reference, { message_id: '500000000000000001', fail_if_not_exists: false });

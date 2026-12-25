@@ -14,6 +14,10 @@ export const VARIAVEIS_CANAIS_LOGS = {
   moderacao: 'ID_CANAL_MODERACAO', limpeza: 'ID_CANAL_LIMPEZA',
   convite: 'ID_CANAL_CONVITE',
 };
+// Só funcionam com o próprio ID: não usam ID_CANAL_LOGS nem são criados por r!canais.
+export const VARIAVEIS_SO_POR_ID = {
+  nuke: 'ID_CANAL_NUKE', backup: 'ID_CANAL_BACKUP', mensagens: 'ID_CANAL_MENSAGENS', status: 'ID_CANAL_STATUS',
+};
 // Sem ID, o bot procura estes canais pelo nome ou cria com r!canais; mute e limpeza exigem um ID.
 const CATEGORIAS_CRIAVEIS = new Set(['entrada', 'saida', 'entradaCall', 'saidaCall', 'moderacao', 'convite']);
 
@@ -72,7 +76,8 @@ export function lerConfiguracao(ambiente = process.env) {
   if ((idCanalInstagram && !idCargoInstagram) || (idCargoInstagram && !/^\d{17,20}$/.test(idCargoInstagram))) {
     throw new Error('Preencha ID_CARGO_INSTAGRAM com o ID do cargo autorizado a usar r!ig.');
   }
-  for (const [categoria, chave] of [['nuke', 'ID_CANAL_NUKE'], ['backup', 'ID_CANAL_BACKUP']]) {
+  for (const [categoria, chave] of Object.entries(VARIAVEIS_SO_POR_ID)) {
+    if (categoria === 'status') continue; // Tem um padrão próprio, logo abaixo.
     const id = ambiente[chave]?.trim();
     if (id && !/^\d{17,20}$/.test(id)) throw new Error(`${chave} deve ser um ID do Discord.`);
     if (id && logsAtivos) idsCanaisLogs[categoria] = id;

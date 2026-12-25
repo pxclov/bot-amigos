@@ -14,6 +14,7 @@ Bot de Discord em Node.js com mensagens de log em português.
 - Envia os logs para canais separados por categoria, sem disparar menções.
 - Os comandos `cl` e `tomalerda`, sem barra, apagam as mensagens do próprio autor no canal.
 - `eliefi` faz a mesma limpeza para dois usuários autorizados e bloqueia a limpeza dos demais naquele chat por 10 minutos ou até o nuke do canal.
+- Registra mensagens editadas e apagadas, e guarda em TXT o que `cl`, `tomalerda` e `eliefi` vão apagar.
 - Publica fotos, GIFs e vídeos pelo comando `r!ig`, restrito ao cargo configurado, em cards rosas com curtidas, favoritos privados e configuração pelo autor.
 
 ## Comandos por mensagem
@@ -65,6 +66,7 @@ O servidor agora é **reffgirls**, ID `1560077048628777062`. Configure esse ID t
    ID_CANAL_SAIDA_CALL=id_do_canal_de_saida_de_call
    ID_CANAL_MODERACAO=id_do_canal_de_ban
    ID_CANAL_LIMPEZA=id_do_canal_de_avisos_de_limpeza
+   ID_CANAL_MENSAGENS=id_do_canal_de_mensagens_e_arquivos
    ID_CANAL_INSTAGRAM=id_do_canal_de_postagens
    ```
 
@@ -92,16 +94,17 @@ Cada log mostra o ícone e o título do evento, a foto do membro e as seções *
 | `ID_CANAL_MODERACAO` | Castigos, bans, desbans, expulsões e aviso de bot online |
 | `ID_CANAL_CONVITE` | Convites criados, com link, canal, limite de usos, duração e quem criou. O bot precisa de Gerenciar Canais |
 | `ID_CANAL_LIMPEZA` | Conclusão de cl, tomalerda e eliefi, com membro, canal, quantidade apagada, comando e prazo de bloqueio quando aplicável |
+| `ID_CANAL_MENSAGENS` | Mensagens editadas e apagadas, arquivos TXT das limpezas e o resultado delas |
 
 ### Canais criados pelo bot
 
 Com `ATIVAR_LOGS=true`, os IDs de entrada, saída, entrada e saída de call, moderação e convites são opcionais. Ao iniciar, o bot procura os que estiverem sem ID, ou com ID de um canal apagado, pelos nomes `・entrada`, `・saida`, `・entrada-call`, `・saida-call`, `・bans` e `・convite`. Ele não cria nada ao iniciar: um administrador envia `r!canais` para criar os que faltam. Para o Instagram, o nome é `insta`, com `ATIVAR_INSTAGRAM=true` e `ID_CARGO_INSTAGRAM` preenchido.
 
-Canais existentes nunca são duplicados nem alterados. Os de log criados pelo bot ficam visíveis somente para administradores, na mesma categoria dos outros logs; o do Instagram segue as permissões do servidor. O tópico do canal criado permite reconhecê-lo após renomear ou reiniciar, então não apague esse texto. Mute e limpeza não são criados: exigem um ID.
+Canais existentes nunca são duplicados nem alterados. Os de log criados pelo bot ficam visíveis somente para administradores, na mesma categoria dos outros logs; o do Instagram segue as permissões do servidor. O tópico do canal criado permite reconhecê-lo após renomear ou reiniciar, então não apague esse texto. Mute, limpeza e mensagens não são criados: exigem um ID.
 
 ### Privacidade dos logs
 
-Um log só é enviado se apenas o bot e administradores conseguirem ver o canal. Vale para todas as categorias, incluindo mute, limpeza e status, com canal achado pelo nome, pelo tópico ou informado por ID. O bot confere `@everyone`, cada cargo, as permissões individuais, o que vem da categoria e as próprias permissões. Outro bot sem Administrador também conta como alguém de fora. O canal do Instagram pode ser público.
+Um log só é enviado se apenas o bot e administradores conseguirem ver o canal. Vale para todas as categorias, incluindo mute, limpeza, mensagens e status, com canal achado pelo nome, pelo tópico ou informado por ID. O bot confere `@everyone`, cada cargo, as permissões individuais, o que vem da categoria e as próprias permissões. Outro bot sem Administrador também conta como alguém de fora. O canal do Instagram pode ser público.
 
 O resultado fica em memória (`src/estado-logs.js`): cada canal está **seguro**, **inseguro** ou **pendente**, e só o seguro recebe logs. Enviar ou descartar um log não consulta permissões no Discord. O bot confere de novo:
 
@@ -113,7 +116,7 @@ Enquanto o canal não estiver seguro, os logs dele são descartados: não vão p
 
 **Limitação:** a proteção não é instantânea nem absoluta. Entre a mudança no Discord e a chegada do evento ao bot, um log ainda pode sair. Se um evento se perder, a mudança só é percebida na conferência de 5 minutos. Quem ganha acesso ao canal também vê os logs antigos que já estavam nele.
 
-Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza.
+Opcionalmente, `ID_CANAL_LOGS` define um canal padrão para as categorias sem configuração específica, exceto limpeza e mensagens.
 
 Para ativar os logs de limpeza, use `ATIVAR_LOGS=true` e `ATIVAR_LOGS_LIMPEZA=true` e informe um canal existente em `ID_CANAL_LIMPEZA`. Os avisos de limpeza nunca usam o canal de moderação ou o canal geral como alternativa.
 
@@ -122,6 +125,22 @@ O terminal mostra `Logs de limpeza: desativados` quando a categoria está deslig
 Uma troca de call gera dois registros: saída do canal anterior e entrada no novo, com os canais de origem e destino. Se `ID_CANAL_ENTRADA_CALL` ou `ID_CANAL_SAIDA_CALL` estiver vazio, essa categoria usa `ID_CANAL_VOZ` e, na ausência dele, `ID_CANAL_LOGS`. Ao atualizar uma hospedagem, adicione as duas novas variáveis ao ambiente dela e reinicie o bot; o `.env` local não é enviado ao GitHub.
 
 As variáveis de ambiente agora usam nomes em português. Ao atualizar uma instalação anterior, renomeie as chaves do `.env` conforme o `.env.example`, preservando os valores do token e dos IDs. Os nomes antigos em inglês não são mais utilizados.
+
+## Mensagens editadas e apagadas
+
+Com `ATIVAR_LOGS=true` e `ID_CANAL_MENSAGENS` preenchido, o bot registra nesse canal:
+
+- **Edições:** autor, canal, ID, link, texto antes e depois, horário e anexos adicionados ou removidos. Mudanças que não mexem no texto nem nos anexos, como a prévia de um link, são ignoradas.
+- **Exclusões:** autor, canal, ID, texto, anexos (nome, tipo e URL), data da mensagem e horário em que a exclusão foi observada. Uma exclusão em lote vira um resumo só, com os detalhes em TXT.
+
+Textos longos vão inteiros em um TXT junto do log. O canal segue a mesma regra de privacidade dos outros logs e não tem canal alternativo. O bot precisa também de **Anexar Arquivos** nele; sem essa permissão, os logs saem sem o TXT e as limpezas não apagam nada. Mensagens do próprio bot, dos canais de log configurados e de outros servidores não são registradas.
+
+**Limitações:**
+
+- O conteúdo vem da memória do bot, que guarda até 200 mensagens recentes por canal e some ao reiniciar. Mensagens mais antigas, não observadas ou anteriores ao reinício aparecem com o conteúdo como não disponível. Nada é salvo em disco para esses logs.
+- O Discord não informa quem apagou uma mensagem, então o log não aponta ninguém. Em uma mensagem fora da memória, o autor também não é conhecido; pode até ser uma mensagem do próprio bot.
+- Os anexos não são baixados. Os links podem expirar ou parar de funcionar depois da exclusão.
+- Apagar um canal inteiro, como no `r!nuke`, não gera logs das mensagens dele.
 
 ## Banir um membro
 
@@ -135,17 +154,29 @@ O evento de auditoria envia o registro ao canal `ID_CANAL_MODERACAO`, como os de
 
 Envie **apenas** `r!cl` ou `r!tomalerda` (também aceita `cl` e `tomalerda`) em um chat do servidor, sem `/` e sem mencionar alguém. Os dois comandos fazem a mesma coisa e aceitam maiúsculas e espaços nas pontas. Qualquer membro pode usar para apagar suas próprias mensagens, exceto durante um bloqueio do `eliefi`; as mensagens de outras pessoas são preservadas.
 
-O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e remove as mensagens do autor anteriores ao comando, além do próprio comando. A mensagem com `cl` ou `tomalerda` é a primeira a sumir, mesmo se a limpeza demorar, falhar, estiver bloqueada ou já estiver em andamento; a de `eliefi` some no fim da limpeza. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
+O bot percorre todo o histórico acessível daquele canal, em páginas de 100, e seleciona as mensagens do autor anteriores ao comando, além do próprio comando. **Antes de apagar, envia essa seleção em TXT ao canal `ID_CANAL_MENSAGENS`.** Só depois que todos os arquivos forem confirmados as exclusões começam, e elas usam exatamente essa seleção. A mensagem com `cl` ou `tomalerda` é a primeira a sumir depois do arquivo; a de `eliefi` some no fim. Mensagens com mais de 14 dias são apagadas individualmente, respeitando os limites da API; históricos grandes podem demorar. Mensagens enviadas depois do comando ficam para a próxima limpeza. Uma thread é tratada como um chat separado; o comando não percorre outros canais ou threads.
+
+**Se o arquivo não puder ser guardado, nada é apagado**, nem a mensagem do comando: `ATIVAR_LOGS=false`, canal sem configuração, visível para outras pessoas, ainda em conferência, sem acesso ou com falha em qualquer parte. O bot avisa no chat, sem mostrar o conteúdo.
+
+### Arquivo TXT da limpeza
+
+- Nome: `limpeza-CANAL-USUARIO-DATA-parte-001.txt`, com IDs e o horário de São Paulo. Históricos grandes viram várias partes de até 4 MiB.
+- Conteúdo em UTF-8: servidor, canal, autor, comando, data com fuso, quantidade e, da mais antiga para a mais recente, ID, autor, data, texto completo e anexos (nome, tipo, tamanho e URL) de cada mensagem. O texto aparece recuado para não se confundir com os dados do relatório.
+- É a seleção feita antes da exclusão, não a prova de que tudo foi apagado. O resultado vem em outra mensagem no mesmo canal: **concluída**, **parcial** ou **cancelada**, com as quantidades arquivada e apagada e as falhas.
+- Fotos e vídeos não são baixados. **Os links de anexos podem expirar ou parar de funcionar depois da exclusão.** Figurinhas, enquetes e mensagens encaminhadas são anotadas em texto; de embeds, só a quantidade.
+- Durante a limpeza, a seleção fica em `dados/temporarios-limpeza`, fora do Git, e é removida no fim. Sobras de uma queda são removidas ao iniciar o bot.
+
+Se uma mensagem selecionada for editada antes de ser apagada, ela é mantida e contada no resumo. Mensagens que outra pessoa já removeu não interrompem a limpeza. As exclusões da própria limpeza não geram logs individuais. O processo não é atômico: uma edição feita no instante entre a última conferência e a exclusão pode não ser percebida, embora ainda apareça no log de edições. Depois de uma exclusão em lote, a quantidade apagada é a que o Discord aceitou.
 
 Avisos gerados pelo Discord e a mensagem de abertura de uma thread são preservados. Em tópicos, envie o comando como uma resposta, não como a publicação inicial.
 
-O bot precisa de **Ver Canal**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens** no chat usado. Para avisar sobre erros, precisa também de **Enviar Mensagens** (ou **Enviar Mensagens em Threads**, quando aplicável). A conclusão é registrada em `ID_CANAL_LIMPEZA`. Uma segunda solicitação do mesmo autor no mesmo canal é ignorada enquanto a primeira estiver em andamento. Se a limpeza falhar, o bot avisa que ela pode ter sido parcial; é possível tentar novamente. Limpezas não são retomadas automaticamente após reiniciar o processo.
+O bot precisa de **Ver Canal**, **Ler Histórico de Mensagens** e **Gerenciar Mensagens** no chat usado. Para avisar sobre erros, precisa também de **Enviar Mensagens** (ou **Enviar Mensagens em Threads**, quando aplicável). A conclusão também é registrada em `ID_CANAL_LIMPEZA`, se configurado, sem o TXT. Uma segunda solicitação do mesmo autor no mesmo canal é recusada com um aviso enquanto a primeira estiver em andamento. Se a limpeza falhar no meio, o bot avisa e registra como parcial; é possível tentar novamente. Limpezas não são retomadas após reiniciar: em um encerramento normal o bot tenta registrar a limpeza como parcial, mas em uma queda repentina só o TXT já enviado permanece.
 
 ## Eliefi e bloqueio temporário
 
 Somente os usuários `1390601734132596837` e `530971580780511244` podem enviar `eliefi`, sem barra. O comando limpa as mensagens do próprio autor e ativa um bloqueio de **10 minutos no chat onde foi usado**. Durante esse prazo, os demais usuários não podem usar `cl` nem `tomalerda` nesse chat; recebem um aviso com o tempo restante. Os dois usuários autorizados continuam podendo usar os três comandos.
 
-O prazo começa após validar as permissões do bot, antes de iniciar a limpeza. Cada novo `eliefi` autorizado que iniciar uma limpeza renova os 10 minutos. Se a limpeza falhar depois da ativação, o bloqueio permanece até expirar. Limpezas de outros usuários que já estavam em andamento são interrompidas antes de novas exclusões; requisições já enviadas ao Discord podem concluir.
+O prazo começa após validar as permissões do bot e o canal do arquivo TXT, antes de ler o histórico. Cada novo `eliefi` autorizado que iniciar uma limpeza renova os 10 minutos. Se a limpeza falhar depois da ativação, o bloqueio permanece até expirar. Limpezas de outros usuários que já estavam em andamento são interrompidas antes de novas exclusões; requisições já enviadas ao Discord podem concluir.
 
 O bloqueio termina ao completar os 10 minutos ou quando o canal é excluído. Um nuke que apaga e recria o chat, como o `r!nuke`, produz um novo ID, que não herda o bloqueio. Apagar apenas as mensagens, sem excluir o canal, não é tratado como nuke.
 

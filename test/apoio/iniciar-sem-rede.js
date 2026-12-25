@@ -1,16 +1,18 @@
 // Carregado antes de src/index.js: troca o login por um servidor de mentira, então o bot real nunca conecta.
 import { Client, Events } from 'discord.js';
-import { IDS, PRIVADO, criarServidorFalso } from './discord-falso.js';
+import { IDS, PRIVADO, criarServidorFalso, idEm, mensagemBruta } from './discord-falso.js';
 
 const CANAIS = { publico: '110000000000000001', privado: '110000000000000002', insta: '110000000000000003',
-  publicoPorId: '110000000000000004' };
+  publicoPorId: '110000000000000004', mensagens: '110000000000000005' };
 
 Client.prototype.login = async function login() {
-  const falso = criarServidorFalso({ cliente: this, canais: [
+  const falso = criarServidorFalso({ cliente: this, permissoesBot: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles',
+    'ReadMessageHistory', 'ManageChannels', 'ManageMessages', 'ViewAuditLog'], canais: [
     { id: CANAIS.publico, name: '・bans' },
     { id: CANAIS.privado, name: '・entrada', permission_overwrites: PRIVADO },
     { id: CANAIS.insta, name: 'insta' },
     { id: CANAIS.publicoPorId, name: 'saidas' },
+    { id: CANAIS.mensagens, name: 'mensagens', permission_overwrites: PRIVADO },
   ] });
   this.application = { commands: { fetch: async () => new Map() }, emojis: { fetch: async () => new Map(), create: async ({ name }) => ({ id: '1', name }) } };
   this.destroy = async () => {};
@@ -39,7 +41,17 @@ Client.prototype.login = async function login() {
     timestamp: '2026-01-01T00:00:00Z' }));
   const clicar = customId => this.emit(Events.InteractionCreate, { customId, guild: servidor, guildId: servidor.id, user: { id: IDS.admin },
     isChatInputCommand: () => false, isButton: () => true, update: async () => {}, reply: async () => {}, editReply: async () => {} });
+  // Em um canal que não é destino de log: nesses, edições e exclusões são ignoradas.
+  const nova = (sequencia, content) => {
+    const bruta = mensagemBruta({ id: idEm(Date.now(), sequencia), canal: CANAIS.insta, content });
+    falso.remoto.mensagens(CANAIS.insta).set(bruta.id, bruta);
+    falso.eventos.mensagemCriada(bruta);
+    return bruta;
+  };
   const comandos = {
+    editada: await desde(() => falso.eventos.mensagemEditada({ ...nova(1, 'antes'), content: 'depois', edited_timestamp: new Date().toISOString() })),
+    apagada: await desde(() => falso.eventos.mensagemApagada(CANAIS.insta, nova(2, 'sumiu').id)),
+    limpeza: await desde(() => nova(3, 'r!cl')),
     ajuda: await desde(() => digitar('500000000000000001', 'r!ajuda')),
     backup: await desde(() => digitar('500000000000000002', 'r!backup')),
     nuke: await desde(() => digitar('500000000000000003', 'r!nuke')),

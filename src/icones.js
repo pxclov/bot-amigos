@@ -34,7 +34,7 @@ export function mensagemComIcone(texto, tipo = 'aviso') {
 
 export function logComIcone(dados, categoria) {
   const tipos = { entrada: 'entrada', saida: 'saida', entradaCall: 'entrada_call',
-    saidaCall: 'saida_call', voz: 'saida_call', moderacao: 'moderacao', limpeza: 'limpeza', convite: 'convite' };
+    saidaCall: 'saida_call', voz: 'saida_call', moderacao: 'moderacao', limpeza: 'limpeza', convite: 'convite', mensagens: 'detalhes' };
   const tipo = dados.title?.startsWith('Falha') ? 'aviso'
     : categoria === 'status' ? (dados.title === 'Bot online' ? 'online' : 'offline')
       : tipos[categoria] ?? 'aviso';

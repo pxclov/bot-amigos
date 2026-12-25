@@ -30,11 +30,31 @@ export function criarServidorFalso({ canais = [], cliente = criarCliente(), ever
     membro(IDS.dono, [])].map(item => [item.user.id, item]));
   const listaCanais = new Map(canais.map(dadosCanal).map(item => [item.id, item]));
 
-  cliente.rest.request = async ({ method, fullRoute, body }) => {
-    requisicoes.push({ method, rota: fullRoute, body });
-    const troca = await interceptar?.({ method, rota: fullRoute });
+  // Mensagens existentes no Discord, por canal, no formato bruto da API.
+  const historico = new Map();
+  const mensagensDe = id => { if (!historico.has(id)) historico.set(id, new Map()); return historico.get(id); };
+
+  cliente.rest.request = async ({ method, fullRoute, body, files, query }) => {
+    requisicoes.push({ method, rota: fullRoute, body, ...(files?.length ? { arquivos: files.map(({ name, data }) => ({ nome: name, texto: data.toString('utf8') })) } : {}),
+      ...(query ? { consulta: Object.fromEntries(query) } : {}) });
+    const troca = await interceptar?.({ method, rota: fullRoute, body, files });
     if (troca) return troca;
     const partes = fullRoute.split('/').slice(1);
+    if (partes[2] === 'messages' && (method === 'DELETE' || partes[3] === 'bulk-delete')) {
+      const guardadas = mensagensDe(partes[1]);
+      const ids = method === 'DELETE' ? [partes[3]] : body.messages;
+      if (method === 'DELETE' && !guardadas.has(partes[3])) falhar(10008);
+      ids.forEach(id => guardadas.delete(id));
+      if (method === 'DELETE') eventos.mensagemApagada(partes[1], partes[3]);
+      else eventos.loteApagado(partes[1], ids);
+      return undefined;
+    }
+    if (method === 'GET' && partes[2] === 'messages') {
+      const guardadas = mensagensDe(partes[1]);
+      if (partes[3]) return structuredClone(guardadas.get(partes[3]) ?? falhar(10008));
+      return structuredClone([...guardadas.values()].filter(({ id }) => BigInt(id) < BigInt(query.get('before')))
+        .sort((a, b) => BigInt(a.id) > BigInt(b.id) ? -1 : 1).slice(0, Number(query.get('limit'))));
+    }
     if (method === 'GET' && partes[0] === 'channels') return listaCanais.get(partes[1]) ?? falhar(10003);
     if (method === 'GET' && partes[0] === 'guilds' && partes.length === 2) return { id: IDS.servidor, name: 'teste', owner_id: dono, roles: cargos };
     if (method === 'GET' && partes[2] === 'channels') return [...listaCanais.values()];
@@ -48,8 +68,9 @@ export function criarServidorFalso({ canais = [], cliente = criarCliente(), ever
       listaCanais.set(novo.id, novo);
       return novo;
     }
-    if (partes[2] === 'messages' && ['POST', 'PATCH'].includes(method)) return { id: '300000000000000001', channel_id: partes[1], content: '', type: 0,
-      author: usuario(IDS.bot, true), embeds: [], attachments: [], mentions: [], mention_roles: [], timestamp: '2026-01-01T00:00:00Z' };
+    if (partes[2] === 'messages' && ['POST', 'PATCH'].includes(method)) return { id: String(300000000000000001n + BigInt(requisicoes.length)), channel_id: partes[1], content: '', type: 0,
+      author: usuario(IDS.bot, true), embeds: [],
+      attachments: (files ?? []).map(({ name, data }, indice) => ({ id: `70000000000000000${indice}`, filename: name, size: data.length, url: `https://cdn.discordapp.com/${name}` })), mentions: [], mention_roles: [], timestamp: '2026-01-01T00:00:00Z' };
     if (method === 'PATCH' && partes[2] === 'channels') return [];
     if (method === 'DELETE' && partes[0] === 'channels' && partes.length === 2) {
       const canal = listaCanais.get(partes[1]) ?? falhar(10003);
@@ -80,6 +101,10 @@ export function criarServidorFalso({ canais = [], cliente = criarCliente(), ever
     cargoExcluido: id => receber('GUILD_ROLE_DELETE', { guild_id: IDS.servidor, role_id: id }),
     membro: id => receber('GUILD_MEMBER_UPDATE', { guild_id: IDS.servidor, ...membros.get(id) }),
     servidor: () => receber('GUILD_UPDATE', { id: IDS.servidor, name: 'teste', owner_id: dono }),
+    mensagemCriada: d => receber('MESSAGE_CREATE', d),
+    mensagemEditada: d => receber('MESSAGE_UPDATE', d),
+    mensagemApagada: (channel_id, id, guild_id = IDS.servidor) => receber('MESSAGE_DELETE', { id, channel_id, guild_id }),
+    loteApagado: (channel_id, ids) => receber('MESSAGE_DELETE_BULK', { ids, channel_id, guild_id: IDS.servidor }),
     servidorFora: () => receber('GUILD_DELETE', { id: IDS.servidor, unavailable: true }),
     servidorDeVolta: () => receber('GUILD_CREATE', { id: IDS.servidor, unavailable: false, roles: cargos, channels: [...listaCanais.values()], members: [membros.get(IDS.bot)] }),
   };
@@ -91,6 +116,7 @@ export function criarServidorFalso({ canais = [], cliente = criarCliente(), ever
     dono(id) { dono = id; },
     canais: () => structuredClone([...listaCanais.values()]),
     excluirCargo(id) { cargos.splice(cargos.findIndex(item => item.id === id), 1); },
+    mensagens: mensagensDe,
     excluir(id) { listaCanais.delete(id); },
     servidorDoCanal(id, guild_id) { listaCanais.get(id).guild_id = guild_id; },
     // Chamado antes de cada resposta; pode lançar um erro ou mudar o servidor no meio do caminho.
@@ -98,3 +124,10 @@ export function criarServidorFalso({ canais = [], cliente = criarCliente(), ever
   };
   return { cliente, servidor, requisicoes, enviosPara, canaisCriados, alteracoes, definirPermissoes, remoto, eventos };
 }
+
+// Mensagem no formato bruto da API; o ID define a data de criação.
+export const idEm = (instante, sequencia = 0) => String((BigInt(instante) - 1420070400000n << 22n) + BigInt(sequencia));
+export const mensagemBruta = ({ id, canal, autor = IDS.comum, content = '', ...resto }) => ({ id, channel_id: canal, guild_id: IDS.servidor, type: 0, content,
+  author: usuario(autor, autor === IDS.bot), embeds: [], attachments: [], mentions: [], mention_roles: [], mention_everyone: false, pinned: false, tts: false,
+  timestamp: new Date(Number(BigInt(id) >> 22n) + 1420070400000).toISOString(), edited_timestamp: null, ...resto });
+export const anexoBruto = (id, filename, extra = {}) => ({ id, filename, size: 10, content_type: 'image/png', url: `https://cdn.discordapp.com/attachments/1/${id}/${filename}?ex=a`, ...extra });

@@ -1,11 +1,17 @@
 import testar from 'node:test';
 import verificar from 'node:assert/strict';
 import { Collection, PermissionFlagsBits } from 'discord.js';
+import { after } from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { criarManipuladorComandos } from '../src/comandos.js';
 import { criarControleBloqueios } from '../src/bloqueios.js';
 
 const AGORA = Date.now();
 const configuracao = { idServidor: 'servidor' };
+const pastaTemporaria = mkdtempSync(join(tmpdir(), 'reffgirls-comandos-'));
+after(() => rmSync(pastaTemporaria, { recursive: true, force: true }));
 
 function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', agora = () => AGORA, bloqueios } = {}) {
   const historico = new Map();
@@ -15,6 +21,8 @@ function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', a
   const avisos = [];
   const registros = [];
   const erros = [];
+  const arquivos = [];
+  const recebidas = new Map();
   const canal = {
     id: 'canal',
     permissionsFor: () => ({ has: permissoes => {
@@ -24,14 +32,16 @@ function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', a
     } }),
     send: async dados => avisos.push(dados),
     messages: { fetch: async opcoes => {
-      consultas.push(opcoes);
       verificar.equal(opcoes.cache, false);
+      if (opcoes.message) return historico.get(opcoes.message) ?? recebidas.get(opcoes.message);
+      consultas.push(opcoes);
       const pagina = [...historico.values()].filter(mensagem => BigInt(mensagem.id) < BigInt(opcoes.before))
         .sort((primeira, segunda) => BigInt(primeira.id) > BigInt(segunda.id) ? -1 : 1)
         .slice(0, opcoes.limit);
       return new Collection(pagina.map(mensagem => [mensagem.id, mensagem]));
-    } },
-    bulkDelete: async mensagens => {
+    }, delete: async id => historico.get(id).delete() },
+    bulkDelete: async ids => {
+      const mensagens = ids.map(id => historico.get(id));
       verificar.ok(mensagens.length >= 2 && mensagens.length <= 100);
       verificar.ok(mensagens.every(mensagem => mensagem.author.id === idAutor));
       verificar.ok(mensagens.every(mensagem => mensagem.createdTimestamp > AGORA - 14 * 86400000));
@@ -41,7 +51,7 @@ function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', a
     },
   };
   function adicionarMensagem(id, autorMensagem = idAutor, dias = 0) {
-    const mensagem = { id: String(id), author: { id: autorMensagem }, createdTimestamp: AGORA - dias * 86400000,
+    const mensagem = { id: String(id), content: `texto ${id}`, author: { id: autorMensagem }, createdTimestamp: AGORA - dias * 86400000,
       delete: async () => { historico.delete(String(id)); apagadas.push(String(id)); } };
     historico.set(mensagem.id, mensagem);
     return mensagem;
@@ -49,13 +59,18 @@ function prepararCenario({ quantidade = 0, permitir = true, idAutor = 'autor', a
   for (let indice = 1; indice <= quantidade; indice++) adicionarMensagem(indice, indice % 2 ? idAutor : 'outro');
   const comando = {
     id: '1000', guildId: 'servidor', content: 'cl', author: { id: idAutor, bot: false }, channel: canal,
-    guild: { members: { me: {} } }, delete: async () => apagadas.push('1000'),
+    createdTimestamp: AGORA, guild: { id: 'servidor', name: 'reffgirls', members: { me: {} } }, delete: async () => apagadas.push('1000'),
   };
-  const executar = criarManipuladorComandos({ configuracao, agora, bloqueios,
-    enviarLog: async (dados, categoria) => registros.push({ dados, categoria }),
+  // Aqui o destino do TXT sempre aceita; as recusas estão em limpeza.test.js.
+  const enviarLog = Object.assign(async (dados, categoria) => {
+    (categoria === 'mensagens' ? arquivos : registros).push({ dados, categoria });
+    return { ok: true };
+  }, { motivoBloqueio: () => null });
+  const manipular = criarManipuladorComandos({ configuracao, agora, bloqueios, enviarLog, pastaTemporaria,
     registrarErro: (...argumentos) => erros.push(argumentos),
   });
-  return { executar, comando, adicionarMensagem, canal, historico, apagadas, lotes, consultas, avisos, registros, erros };
+  const executar = mensagem => { recebidas.set(mensagem.id, mensagem); return manipular(mensagem); };
+  return { executar, comando, adicionarMensagem, canal, historico, apagadas, lotes, consultas, avisos, registros, erros, arquivos };
 }
 
 testar('ambos os comandos sem barra removem apenas mensagens próprias e o comando', async () => {
@@ -77,7 +92,8 @@ testar('percorre mais de 100 mensagens, inclusive páginas sem mensagens do auto
   await cenario.executar(cenario.comando);
   verificar.equal(cenario.apagadas.length, 121);
   verificar.equal(cenario.historico.size, 130);
-  verificar.deepEqual(cenario.consultas.map(consulta => consulta.before), ['1000', '151', '51', '1']);
+  verificar.deepEqual(cenario.consultas.map(consulta => consulta.before),
+    ['1000', '151', '51', '1', '151', '51'], 'quatro páginas para selecionar e uma conferência em cada página com mensagens do autor');
 });
 
 testar('apaga mensagens antigas individualmente e preserva mensagens posteriores ao comando', async () => {
@@ -120,39 +136,38 @@ testar('ignora uma segunda limpeza simultânea do mesmo autor no canal', async (
   const bloqueio = new Promise(resolver => { liberar = resolver; });
   const consultar = cenario.canal.messages.fetch;
   let chamadas = 0;
-  cenario.canal.messages.fetch = async opcoes => { chamadas++; await bloqueio; return consultar(opcoes); };
+  let avisarInicio;
+  const iniciou = new Promise(resolver => { avisarInicio = resolver; });
+  cenario.canal.messages.fetch = async opcoes => { chamadas++; avisarInicio(); await bloqueio; return consultar(opcoes); };
   const primeira = cenario.executar(cenario.comando);
+  await iniciou;
   await cenario.executar({ ...cenario.comando, id: '1001', delete: async () => cenario.apagadas.push('1001') });
   verificar.equal(chamadas, 1);
-  verificar.deepEqual(cenario.apagadas, ['1000', '1001']);
+  verificar.deepEqual(cenario.apagadas, []);
+  verificar.match(cenario.avisos[0].content, /em andamento/);
   liberar();
   await primeira;
-  verificar.deepEqual(cenario.apagadas, ['1000', '1001']);
+  verificar.deepEqual(cenario.apagadas, ['1000']);
 });
 
-testar('cl e tomalerda somem antes de percorrer o histórico, mesmo se a limpeza falhar', async () => {
-  for (const content of ['cl', 'tomalerda']) {
-    const cenario = prepararCenario({ quantidade: 3 });
-    cenario.canal.messages.fetch = async () => {
-      verificar.deepEqual(cenario.apagadas, ['1000']);
-      throw new Error('Sem acesso');
-    };
+testar('se o histórico não puder ser lido, nem a mensagem do comando é apagada', async () => {
+  for (const content of ['cl', 'tomalerda', 'eliefi']) {
+    const cenario = prepararCenario({ quantidade: 3, idAutor: '1390601734132596837' });
+    cenario.canal.messages.fetch = async () => { throw new Error('Sem acesso'); };
     await cenario.executar({ ...cenario.comando, content });
-    verificar.deepEqual(cenario.apagadas, ['1000']);
-    verificar.match(cenario.avisos[0].content, /interrompida/);
+    verificar.deepEqual(cenario.apagadas, []);
+    verificar.equal(cenario.arquivos.length, 0);
+    verificar.match(cenario.avisos[0].content, /interrompida antes de apagar/);
   }
 });
 
-testar('se o comando não puder ser apagado no início, limpa o histórico e tenta de novo no fim', async () => {
+testar('falha ao apagar o comando é contada e não impede o resto da limpeza', async () => {
   const cenario = prepararCenario({ quantidade: 3 });
-  let tentativas = 0;
-  await cenario.executar({ ...cenario.comando, delete: async () => {
-    if (++tentativas === 1) throw new Error('Falha de rede');
-    cenario.apagadas.push('1000');
-  } });
-  verificar.deepEqual(cenario.apagadas, ['3', '1', '1000']);
+  await cenario.executar({ ...cenario.comando, delete: async () => { throw new Error('Falha de rede'); } });
+  verificar.deepEqual(cenario.apagadas, ['3', '1']);
   verificar.equal(cenario.erros.length, 1);
-  verificar.equal(cenario.registros[0].dados.fields[1].value, '3');
+  verificar.equal(cenario.registros[0].dados.fields[1].value, '2');
+  verificar.match(cenario.avisos[0].content, /1 mensagem/);
 });
 
 testar('falha parcial não anuncia sucesso e libera o usuário para tentar novamente', async () => {
@@ -231,14 +246,14 @@ testar('eliefi bloqueia cl e tomalerda dos demais por exatamente 10 minutos', as
     instante = AGORA + 599999;
     await cenario.executar({ ...outro, content });
   }
-  // Só os próprios comandos somem; o histórico não é consultado durante o bloqueio.
-  verificar.equal(cenario.apagadas.length, 3);
+  // Bloqueados, os comandos também ficam no chat: nada some sem ter sido arquivado.
+  verificar.equal(cenario.apagadas.length, 1);
   verificar.equal(cenario.consultas.length, 1);
   verificar.equal(cenario.avisos.length, 2);
   verificar.match(cenario.avisos[0].content, /bloqueada/);
   instante = AGORA + 600000;
   await cenario.executar(outro);
-  verificar.equal(cenario.apagadas.length, 4);
+  verificar.equal(cenario.apagadas.length, 2);
 });
 
 testar('os dois autorizados continuam usando cl e tomalerda durante o bloqueio', async () => {
@@ -308,7 +323,7 @@ testar('eliefi interrompe novas exclusões de uma limpeza que já estava consult
     author: { id: '1390601734132596837' }, delete: async () => cenario.apagadas.push('1001') });
   liberar();
   await limpezaComum;
-  verificar.deepEqual(cenario.apagadas, ['1000', '1001']);
+  verificar.deepEqual(cenario.apagadas, ['1001']);
   verificar.equal(cenario.historico.size, 4);
   verificar.match(cenario.avisos[0].content, /bloqueada/);
 });

@@ -8,8 +8,9 @@ const CANAIS_LOGS = {
   moderacao: '・bans', convite: '・convite',
 };
 const NOME_INSTAGRAM = 'insta';
-const NOMES_SO_POR_ID = { voz: 'mute', limpeza: 'limpeza', status: 'status', nuke: 'nuke', backup: 'backup' };
+const NOMES_SO_POR_ID = { voz: 'mute', limpeza: 'limpeza', status: 'status', nuke: 'nuke', backup: 'backup', mensagens: 'mensagens' };
 const PERMISSOES_LOG = ['ViewChannel', 'SendMessages', 'EmbedLinks'];
+const PERMISSOES_MENSAGENS = [...PERMISSOES_LOG, 'AttachFiles'];
 const PERMISSOES_INSTAGRAM = [...PERMISSOES_LOG, 'AttachFiles', 'ReadMessageHistory'];
 const TODAS_CATEGORIAS = [...Object.keys(CANAIS_LOGS), 'instagram'];
 
@@ -45,7 +46,7 @@ export function criarGestorCanais({ configuracao, estadoLogs, registrarErro, lig
   }
 
   function temPermissoes(canal, membroBot, categoria) {
-    const nomes = categoria === 'instagram' ? PERMISSOES_INSTAGRAM : PERMISSOES_LOG;
+    const nomes = { instagram: PERMISSOES_INSTAGRAM, mensagens: PERMISSOES_MENSAGENS }[categoria] ?? PERMISSOES_LOG;
     return Boolean(canal.permissionsFor(membroBot)?.has(nomes.map(nome => PermissionFlagsBits[nome])));
   }
 
@@ -109,7 +110,7 @@ export function criarGestorCanais({ configuracao, estadoLogs, registrarErro, lig
         const idCategoriaPai = Object.keys(CANAIS_LOGS).map(categoria => localizar(canais, categoria)?.parentId).find(Boolean) ?? null;
         const resultado = { criados: [], existentes: [], semPermissao: [], expostos: [], falhas: [] };
         const paraConferir = [];
-        // Mute, limpeza e status só existem por ID: são conferidos aqui, nunca procurados pelo nome nem criados.
+        // Mute, limpeza, mensagens e status só existem por ID: são conferidos aqui, nunca procurados pelo nome nem criados.
         const soPorId = Object.keys(NOMES_SO_POR_ID).filter(categoria => canais.some(canal => canal.id === originais[categoria]));
         for (const categoria of [...categorias, ...soPorId]) {
           try {

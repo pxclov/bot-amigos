@@ -8,6 +8,9 @@ import { validarCanais } from './canais.js';
 import { criarManipuladores } from './events.js';
 import { criarManipuladorComandos } from './comandos.js';
 import { criarControleBloqueios } from './bloqueios.js';
+import { criarControleExclusoes } from './controle-exclusoes.js';
+import { criarLogsMensagens } from './logs-mensagens.js';
+import { removerTemporariosAntigos } from './arquivo-limpeza.js';
 import { resolve } from 'node:path';
 import { criarInstagram } from './instagram.js';
 import { criarDadosInstagram } from './instagram-dados.js';
@@ -20,6 +23,7 @@ import { criarManipuladorPrefixo, removerComandosBarra } from './prefixo.js';
 import { criarManipuladorNuke } from './nuke.js';
 import { criarGestorCanais } from './criar-canais.js';
 
+const pastaTemporaria = resolve('dados/temporarios-limpeza');
 let configuracao;
 let bloqueios;
 let dadosInstagram;
@@ -70,7 +74,9 @@ const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, en
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
 const nuke = criarManipuladorNuke({ configuracao, registrarErro, enviarLog });
 const gestorCanais = criarGestorCanais({ configuracao, estadoLogs, registrarErro, ligarInstagram: () => instagram.preparar(cliente) });
-const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios });
+const controleExclusoes = criarControleExclusoes();
+const logsMensagens = criarLogsMensagens({ configuracao, enviarLog, controle: controleExclusoes });
+const aoReceberComando = criarManipuladorComandos({ configuracao, enviarLog, registrarErro, bloqueios, controle: controleExclusoes, pastaTemporaria });
 function observarEvento(evento, manipulador) {
   cliente.on(evento, (...argumentos) => {
     Promise.resolve().then(() => manipulador(...argumentos)).catch(erro => registrarErro(evento, erro));
@@ -82,6 +88,9 @@ observarEvento(Events.GuildMemberRemove, manipuladores.aoSairMembro);
 observarEvento(Events.VoiceStateUpdate, manipuladores.aoAtualizarVoz);
 observarEvento(Events.InviteCreate, manipuladores.aoCriarConvite);
 observarEvento(Events.GuildAuditLogEntryCreate, manipuladores.aoCriarRegistroAuditoria);
+observarEvento(Events.MessageUpdate, logsMensagens.aoEditar);
+observarEvento(Events.MessageDelete, logsMensagens.aoApagar);
+observarEvento(Events.MessageBulkDelete, logsMensagens.aoApagarLote);
 observarEvento(Events.MessageCreate, mensagensBackup.guardar);
 observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(mensagem));
 observarEvento(Events.MessageCreate, instagram.aoReceberMensagem);
@@ -137,6 +146,9 @@ cliente.once(Events.ClientReady, async () => {
     }
     console.log(`reffgirls conectado como ${cliente.user.tag}. Prefixo: r!; cargo automático ${configuracao.idCargoMembro ? 'ativo' : 'desativado'}; logs conforme a configuração.`);
     console.log(`Logs de limpeza: ${configuracao.idsCanaisLogs.limpeza ?? 'desativados'}`);
+    console.log(`Logs de mensagens: ${configuracao.idsCanaisLogs.mensagens ?? 'desativados'}`);
+    const semArquivo = enviarLog.motivoBloqueio('mensagens');
+    if (semArquivo) console.log(`cl, tomalerda e eliefi não apagam nada por enquanto (ID_CANAL_MENSAGENS): ${semArquivo}.`);
     console.log(`Logs de mute: ${configuracao.idsCanaisLogs.voz ?? 'desativados'}`);
     if (!configuracao.idCanalInstagram) console.log('Instagram desativado.');
     if (configuracao.idCanalInstagram) console.log(`Canal Instagram: ${configuracao.idCanalInstagram}`);
@@ -156,11 +168,15 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
     if (encerrando) return;
     encerrando = true;
     const limite = setTimeout(() => { cliente.destroy(); process.exit(0); }, 5000);
+    try { await aoReceberComando.encerrar(); }
+    catch (erro) { registrarErro('Falha ao interromper as limpezas', erro); }
     try { await enviarLog({ title: 'Bot offline', color: 0xed4245, description: 'Encerramento normal do bot.' }, 'status'); }
     catch (erro) { registrarErro('Falha ao avisar encerramento', erro); }
     finally { clearTimeout(limite); estadoLogs.encerrar(); await cliente.destroy(); }
   });
 }
+
+await removerTemporariosAntigos(pastaTemporaria).catch(erro => registrarErro('Não foi possível remover temporários antigos da limpeza', erro));
 
 try {
   await cliente.login(configuracao.token);
