@@ -123,7 +123,7 @@ export function criarManipuladorMatch({ configuracao, registrarErro, obterAvatar
     } catch (erro) {
       registrarErro('Falha no comando r!match', erro);
       try {
-        if (interacao.deferred) await interacao.editReply({ content: resultado ? `${resultado}\nA imagem não ficou disponível a tempo, mas esse é o resultado do match.` : 'Não consegui gerar o match. Tente novamente em instantes.', allowedMentions: { parse: [] } });
+        if (interacao.deferred) await interacao.editReply({ content: resultado ? `${resultado}\nA imagem não ficou pronta a tempo.` : 'Não consegui fazer o match. Tente de novo.', allowedMentions: { parse: [] } });
         else await interacao.reply({ content: 'Não consegui gerar o match.', flags: MessageFlags.Ephemeral });
       } catch (falha) { registrarErro('Falha ao responder ao match', falha); }
     } finally { clearTimeout(temporizador); emAndamento.delete(primeiro.id); }

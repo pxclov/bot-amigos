@@ -129,7 +129,7 @@ test('falha inesperada troca o "Processando…" pelo aviso de erro', async () =>
     throw new Error('segredo interno');
   } })(m);
   assert.equal(chat.respostas.length, 1);
-  assert.match(chat.edicoes[0].content, /erro inesperado em r!canais/);
+  assert.match(chat.edicoes[0].content, /Não consegui concluir o r!canais/);
   assert.doesNotMatch(chat.edicoes[0].content, /segredo/);
 });
 
@@ -202,12 +202,12 @@ test('erro de argumento explica o que falta; erro interno não culpa os argument
     return chat.respostas[0].content;
   };
   for (const removido of ['saldo', 'cargo', 'cargo nome:x']) assert.match(await enviar(`r!${removido}`), /Comando desconhecido/);
-  assert.match(await enviar('r!match'), /Falta informar usuario[^]*r!match @pessoa/);
+  assert.match(await enviar('r!match'), /Falta informar a pessoa[^]*r!match @pessoa/);
   assert.match(await enviar('r!canais agora'), /não leva nada depois do nome[^]*`r!canais`/);
   const desconhecido = { users: { fetch: async () => { throw Object.assign(new Error('Unknown User'), { code: 10013 }); } } };
   assert.match(await enviar(`r!match ${alvo.id}`, undefined, { client: desconhecido }), /Não encontrei essa pessoa/);
   const interno = await enviar(`r!match ${alvo.id}`, async () => { throw new Error('segredo interno'); });
-  assert.match(interno, /erro inesperado em r!match/);
+  assert.match(interno, /Não consegui concluir o r!match/);
   assert.doesNotMatch(interno, /segredo|argumentos|diretas/);
 });
 

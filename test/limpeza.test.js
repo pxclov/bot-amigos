@@ -234,7 +234,7 @@ testar('perder a permissão no meio interrompe e registra limpeza parcial', asyn
   await c.digitar('cl');
   verificar.equal(vezes, 3);
   verificar.match(c.resumo(), /Limpeza parcial.*Arquivadas\*\*: 5.*Apagadas\*\*: 2.*Falhas\*\*: 1.*Não processadas\*\*: 2/);
-  verificar.match(c.textos(CHAT)[0], /interrompida/);
+  verificar.match(c.textos(CHAT)[0], /parou no meio/);
 });
 
 testar('encerrar o bot interrompe a limpeza em andamento e registra como parcial', async contexto => {

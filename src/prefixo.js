@@ -14,13 +14,11 @@ const COMANDOS = [criarComandoBan(), criarComandoFalar(), criarComandoMatch(),
 // Comandos com barra removidos do Discord ao iniciar; saldo e cargo são de um recurso que não existe mais.
 const NOMES = new Set([...COMANDOS.map(comando => comando.name), 'nuke', 'canais', 'saldo', 'cargo']);
 const AJUDA = '**reffgirls — comandos**\n'
-  + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` · `r!canais` (administradores)\n'
+  + '`r!ban @pessoa motivo` · `r!match @pessoa` · `r!nuke` (apaga o histórico na hora) · `r!canais` (administradores)\n'
   + '`r!backup #canal true` · `r!backup #canal false` · `r!backup pagina:2`\n'
   + '`r!backupgeral ID_DA_CATEGORIA` · `r!recuperar` · `r!recuperar ID_DO_BACKUP`\n'
   + '`r!ig` abre o painel para postar no insta (quando configurado)\n'
-  + '`r!falar #canal texto` (contas autorizadas) · `r!cl` · `r!tomalerda` · `r!eliefi`\n'
-  + '`r!ban`, `r!falar` e `r!backupgeral` sozinhos mostram um exemplo de uso.\n'
-  + 'O bot responde à sua mensagem, no mesmo canal. `r!nuke` pede confirmação antes de apagar.';
+  + '`r!falar #canal texto` (contas autorizadas) · `r!cl` · `r!tomalerda` · `r!eliefi`';
 
 const USOS = {
   ban: '`r!ban @pessoa motivo`', match: '`r!match @pessoa`', nuke: '`r!nuke`', canais: '`r!canais`',
@@ -28,6 +26,10 @@ const USOS = {
   falar: '`r!falar #canal texto`', backup: '`r!backup #canal true`', backupgeral: '`r!backupgeral ID_DA_CATEGORIA`',
   recuperar: '`r!recuperar ID_DO_BACKUP`',
 };
+
+// Como cada opção aparece para quem errou o comando; as demais usam o próprio nome.
+const ROTULOS = { usuario: 'a pessoa', canal: 'o canal', mensagem: 'o texto', categoria_id: 'o ID da categoria' };
+const rotulo = ({ name }) => ROTULOS[name] ?? name;
 
 // Erros de quem digitou o comando: a mensagem pode ser mostrada no chat.
 class ErroArgumento extends Error {}
@@ -77,17 +79,17 @@ export async function interpretarArgumentos(esquema, texto, mensagem) {
   for (const opcao of opcoes) {
     let valor = opcao.type === 11 ? anexos[anexo++] : valores.get(opcao.name);
     if (valor == null || valor === '') {
-      if (opcao.required) throw new ErroArgumento(`Falta informar ${opcao.name}.`);
+      if (opcao.required) throw new ErroArgumento(`Falta informar ${rotulo(opcao)}.`);
       valores.delete(opcao.name);
       continue;
     }
     if ([6, 7].includes(opcao.type)) {
       const id = /^(?:<@!?(\d{17,20})>|<#(\d{17,20})>|(\d{17,20}))$/.exec(valor);
-      if (!id || (opcao.type === 6 && id[2]) || (opcao.type === 7 && id[1])) throw new ErroArgumento(`Informe uma menção ou ID válido para ${opcao.name}.`);
+      if (!id || (opcao.type === 6 && id[2]) || (opcao.type === 7 && id[1])) throw new ErroArgumento(`Não reconheci ${rotulo(opcao)}. Use uma menção ou um ID.`);
       const identificador = id[1] ?? id[2] ?? id[3];
       valor = opcao.type === 6 ? await buscarOuAvisar(() => mensagem.client.users.fetch(identificador), [10013], 'Não encontrei essa pessoa no Discord.')
         : await buscarOuAvisar(() => mensagem.guild.channels.fetch(identificador), [10003, 50001], 'Não encontrei esse canal, ou o bot não tem acesso a ele.');
-      if (!valor || (opcao.channel_types && !opcao.channel_types.includes(valor.type))) throw new ErroArgumento(`Canal inválido para ${opcao.name}.`);
+      if (!valor || (opcao.channel_types && !opcao.channel_types.includes(valor.type))) throw new ErroArgumento('Esse tipo de canal não serve para este comando.');
     } else if (opcao.type === 5) {
       if (!['true', 'false', 'sim', 'nao', 'não'].includes(valor.toLowerCase())) throw new ErroArgumento(`${opcao.name}: use true ou false.`);
       valor = ['true', 'sim'].includes(valor.toLowerCase());
@@ -96,7 +98,7 @@ export async function interpretarArgumentos(esquema, texto, mensagem) {
       valor = Number(valor);
       if (valor < (opcao.min_value ?? -Infinity) || valor > (opcao.max_value ?? Infinity)) throw new ErroArgumento(`${opcao.name} fora do intervalo permitido.`);
     } else if (opcao.type === 3 && (valor.length < (opcao.min_length ?? 0) || valor.length > (opcao.max_length ?? 6000))) {
-      throw new ErroArgumento(`Tamanho inválido para ${opcao.name}.`);
+      throw new ErroArgumento(`O tamanho não serve para ${rotulo(opcao)}.`);
     }
     valores.set(opcao.name, valor);
   }
@@ -181,7 +183,7 @@ export function criarManipuladorPrefixo({ configuracao, executar, registrarErro 
       registrarErro(`Falha em r!${nome}`, erro);
       const content = erro instanceof ErroArgumento
         ? `${erro.message}${USOS[nome] ? `\nUse assim: ${USOS[nome]}.` : ' Use r!ajuda.'}`
-        : `Deu um erro inesperado em r!${nome}. O motivo está nos logs da hospedagem.`;
+        : `Não consegui concluir o r!${nome}. Tente de novo ou avise quem cuida do bot.`;
       if (interacao?.deferred) await interacao.editReply({ content });
       else await responderAoComando(mensagem, { content });
     }

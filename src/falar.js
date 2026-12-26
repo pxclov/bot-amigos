@@ -18,7 +18,7 @@ export async function registrarComandoFalar(cliente, configuracao) {
 export function criarManipuladorFalar({ configuracao, registrarErro }) {
   return async function aoFalar(interacao) {
     if (!interacao.isChatInputCommand() || interacao.commandName !== 'falar') return;
-    let enviada;
+    let confirmacao;
     try {
       if (!IDS_AUTORIZADOS.has(interacao.user.id)) {
         await interacao.reply({ content: 'Você não tem autorização para usar este comando.', flags: MessageFlags.Ephemeral });
@@ -43,12 +43,12 @@ export function criarManipuladorFalar({ configuracao, registrarErro }) {
       if (!permissoes?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
         await interacao.editReply({ content: 'O bot precisa de Ver Canal e Enviar Mensagens nesse canal.' }); return;
       }
-      enviada = await canal.send({ content: texto, allowedMentions: { parse: [] }, nonce: interacao.id, enforceNonce: true });
-      await interacao.editReply({ content: `Mensagem enviada: https://discord.com/channels/${interacao.guildId}/${canal.id}/${enviada.id}`, allowedMentions: { parse: [] } });
+      await canal.send({ content: texto, allowedMentions: { parse: [] }, nonce: interacao.id, enforceNonce: true });
+      confirmacao = `Mensagem enviada em <#${canal.id}>.`;
+      await interacao.editReply({ content: confirmacao, allowedMentions: { parse: [] } });
     } catch (erro) {
       registrarErro('Falha no comando r!falar', erro);
-      const content = enviada ? 'A mensagem foi enviada, mas não consegui confirmar. Confira o canal antes de repetir.'
-        : 'Não consegui confirmar o envio. Confira o canal e as permissões do bot antes de tentar novamente.';
+      const content = confirmacao ?? 'Não consegui confirmar o envio. Confira o canal antes de tentar de novo.';
       try {
         if (interacao.deferred) await interacao.editReply({ content });
         else if (!interacao.replied) await interacao.reply({ content, flags: MessageFlags.Ephemeral });

@@ -54,7 +54,7 @@ testar('cria somente os canais que faltam, privados e na categoria dos outros lo
   verificar.equal(c.configuracao.idsCanaisLogs.limpeza, null);
   await c.gestor.aoExecutar(c.interacao);
   verificar.equal(c.criados.length, 4);
-  verificar.match(c.respostas.at(-1), /Nenhum canal novo/);
+  verificar.match(c.respostas.at(-1), /Nenhum canal faltando\.$/);
 });
 
 testar('sem administrador, em outro servidor ou com logs desligados não cria nada', async () => {
@@ -81,7 +81,7 @@ testar('canal existente sem permissão é informado, não duplicado', async () =
   c.configuracao.idsCanaisLogs.entrada = null; // Resultado da validação na inicialização.
   await c.gestor.aoExecutar(c.interacao);
   verificar.equal(c.criados.some(canal => canal.name === '・entrada'), false);
-  verificar.match(c.respostas[0], /faltam permissões para o bot: <#e>/);
+  verificar.match(c.respostas[0], /Faltam permissões para o bot em <#e>/);
 });
 
 testar('inicialização reaproveita por nome ou tópico, sem criar canais', async () => {

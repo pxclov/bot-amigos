@@ -176,7 +176,7 @@ testar('/ig informa falhas de rede, formato, tamanho e legenda sem registrar pos
     if (tipo === 'cargo') evento.guild.members.fetch = async () => { throw new Error('Indisponível'); };
     await cenario.instagram.aoPublicar(evento);
     verificar.equal(cenario.dados.listar().length, 0);
-    verificar.match(respostas.at(-1).content, /Não consegui publicar/);
+    verificar.match(respostas.at(-1).content, { formato: /Envie até 10 fotos/, tamanho: /até 10 MB/, legenda: /até 2\.000/ }[tipo] ?? /Não consegui publicar/);
   }
 });
 

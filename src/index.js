@@ -72,7 +72,7 @@ const mensagensBackup = criarBackupMensagens({ pasta: resolve(`dados/mensagens-$
   idServidor: configuracao.idServidor, registrarErro });
 const backup = criarBackup({ dados: dadosBackup, configuracao, registrarErro, enviarLog, mensagens: mensagensBackup });
 const aoMatch = criarManipuladorMatch({ configuracao, registrarErro });
-const nuke = criarManipuladorNuke({ configuracao, registrarErro, enviarLog });
+const aoNuke = criarManipuladorNuke({ configuracao, registrarErro, enviarLog });
 const gestorCanais = criarGestorCanais({ configuracao, estadoLogs, registrarErro, ligarInstagram: () => instagram.preparar(cliente) });
 const controleExclusoes = criarControleExclusoes();
 const logsMensagens = criarLogsMensagens({ configuracao, enviarLog, controle: controleExclusoes });
@@ -96,7 +96,7 @@ observarEvento(Events.MessageUpdate, (_, mensagem) => mensagensBackup.guardar(me
 observarEvento(Events.MessageCreate, instagram.aoReceberMensagem);
 observarEvento(Events.MessageCreate, aoReceberComando);
 async function executarComando(interacao) {
-  if (interacao.isChatInputCommand() && interacao.commandName === 'nuke') { await nuke.aoExecutar(interacao); return; }
+  if (interacao.isChatInputCommand() && interacao.commandName === 'nuke') { await aoNuke(interacao); return; }
   if (interacao.isChatInputCommand() && interacao.commandName === 'canais') { await gestorCanais.aoExecutar(interacao); return; }
   if (await backup.aoInteragir(interacao)) return;
   if (interacao.isChatInputCommand() && interacao.commandName === 'match') { await aoMatch(interacao); return; }
@@ -111,7 +111,6 @@ observarEvento(Events.InteractionCreate, async interacao => {
     await interacao.reply({ content: 'Os comandos agora usam r! no chat. Use r!ajuda.', flags: MessageFlags.Ephemeral });
     return;
   }
-  if (await nuke.aoInteragir(interacao)) return;
   await executarComando(interacao);
 });
 observarEvento(Events.MessageDelete, instagram.aoExcluirMensagem);

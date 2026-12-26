@@ -1,6 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { mensagemComIcone } from './icones.js';
-import { COMO_RESOLVER, listarNoDiscord } from './privacidade.js';
+import { listarNoDiscord } from './privacidade.js';
 
 // Mute e limpeza ficam de fora: só funcionam com um canal informado no ambiente.
 const CANAIS_LOGS = {
@@ -103,12 +103,12 @@ export function criarGestorCanais({ configuracao, estadoLogs, registrarErro, lig
         adquirido = true;
         const categorias = TODAS_CATEGORIAS.filter(ativa);
         if (!categorias.length) {
-          await responder('Logs e Instagram estão desligados. Use ATIVAR_LOGS=true ou ATIVAR_INSTAGRAM=true e reinicie o bot.'); return;
+          await responder('Os logs e o Instagram estão desligados. Peça para quem cuida do bot ligar.'); return;
         }
         const membroBot = await servidor.members.fetchMe({ force: true });
         const canais = await listarCanais(servidor);
         const idCategoriaPai = Object.keys(CANAIS_LOGS).map(categoria => localizar(canais, categoria)?.parentId).find(Boolean) ?? null;
-        const resultado = { criados: [], existentes: [], semPermissao: [], expostos: [], falhas: [] };
+        const resultado = { criados: [], semPermissao: [], expostos: [], falhas: [] };
         const paraConferir = [];
         // Mute, limpeza, mensagens e status só existem por ID: são conferidos aqui, nunca procurados pelo nome nem criados.
         const soPorId = Object.keys(NOMES_SO_POR_ID).filter(categoria => canais.some(canal => canal.id === originais[categoria]));
@@ -126,8 +126,7 @@ export function criarGestorCanais({ configuracao, estadoLogs, registrarErro, lig
             }
             const canal = existente ?? await criar(servidor, membroBot, categoria, idCategoriaPai);
             if (!existente) resultado.criados.push(`<#${canal.id}>`); // Antes de ligar: uma falha posterior não esconde o canal criado.
-            else if (categoria === 'instagram') resultado.existentes.push(`<#${canal.id}>`);
-            if (categoria !== 'instagram') paraConferir.push({ categoria, canal, existente });
+            if (categoria !== 'instagram') paraConferir.push({ categoria, canal });
             const mudou = idAtual(categoria) !== canal.id;
             usar(categoria, canal);
             if (mudou && categoria === 'instagram') await ligarInstagram();
@@ -138,22 +137,20 @@ export function criarGestorCanais({ configuracao, estadoLogs, registrarErro, lig
         }
         // Uma única conferência para todos os destinos; nada sai para um canal que não passar.
         if (paraConferir.length) await estadoLogs.validarTudo();
-        for (const { categoria, canal, existente } of paraConferir) {
+        for (const { categoria, canal } of paraConferir) {
           const { estado, quem } = estadoLogs.situacao(canal.id);
           if (quem?.length) resultado.expostos.push(`<#${canal.id}> (${nomeDe(categoria)}), visível para ${listarNoDiscord(quem)}`);
           else if (estado !== 'seguro') resultado.falhas.push(nomeDe(categoria));
-          else if (existente) resultado.existentes.push(`<#${canal.id}>`);
         }
         await responder([
-          resultado.criados.length ? `Canais criados: ${resultado.criados.join(', ')}.` : 'Nenhum canal novo foi criado.',
-          resultado.existentes.length ? `Já existiam e estão em uso: ${resultado.existentes.join(', ')}.` : '',
-          resultado.semPermissao.length ? `Existem, mas faltam permissões para o bot: ${resultado.semPermissao.join(', ')}.` : '',
-          resultado.expostos.length ? `Bloqueados, porque pessoas comuns conseguem ver. Nenhum log vai para eles:\n${resultado.expostos.map(item => `- ${item}`).join('\n')}\n${COMO_RESOLVER}` : '',
-          resultado.falhas.length ? `Não consegui preparar: ${resultado.falhas.join(', ')}. O motivo está nos logs da hospedagem.` : '',
-        ].filter(Boolean).join('\n'));
+          resultado.criados.length ? `Canais criados por <@${interacao.user.id}>: ${resultado.criados.join(', ')}.` : '',
+          resultado.semPermissao.length ? `Faltam permissões para o bot em ${resultado.semPermissao.join(', ')}.` : '',
+          resultado.expostos.length ? `Nenhum log vai para estes canais, porque pessoas comuns conseguem ver:\n${resultado.expostos.map(item => `- ${item}`).join('\n')}\nDeixe Ver Canal só para administradores e os logs voltam sozinhos.` : '',
+          resultado.falhas.length ? `Não consegui preparar: ${resultado.falhas.join(', ')}. Tente de novo ou avise quem cuida do bot.` : '',
+        ].filter(Boolean).join('\n') || 'Nenhum canal faltando.');
       } catch (erro) {
         registrarErro('Falha em r!canais', erro);
-        try { await responder('Não consegui concluir. Confira as permissões do bot e tente novamente.'); }
+        try { await responder('Não consegui concluir. Confira as permissões do bot e tente de novo.'); }
         catch (falha) { registrarErro('Falha ao responder a r!canais', falha); }
       } finally { if (adquirido) emAndamento = false; }
     },

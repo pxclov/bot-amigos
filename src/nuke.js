@@ -1,14 +1,12 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { criarConfirmacoes } from './comando-privado.js';
 import { mensagemComIcone } from './icones.js';
 
 const SEM_MENCOES = { allowedMentions: { parse: [] } };
 
-export function criarManipuladorNuke({ configuracao, registrarErro, prazo, enviarLog = async () => {} }) {
+export function criarManipuladorNuke({ configuracao, registrarErro, enviarLog = async () => {} }) {
   const emAndamento = new Set();
-  const confirmacoes = criarConfirmacoes({ registrarErro, prazo });
 
-  // Consulta tudo no Discord a cada vez: o que valia ao enviar o comando pode não valer no clique.
+  // Consulta tudo no Discord a cada vez: permissões antigas do cache não autorizam um nuke.
   async function conferir(servidor, idAutor, idCanal) {
     await servidor.roles.fetch();
     const autor = await servidor.members.fetch({ user: idAutor, force: true });
@@ -23,15 +21,18 @@ export function criarManipuladorNuke({ configuracao, registrarErro, prazo, envia
     return { canal };
   }
 
-  async function executar(interacao, idCanal) {
-    const responder = content => interacao.editReply({ content: mensagemComIcone(content, 'limpeza'), ...SEM_MENCOES });
+  return async function aoNuke(interacao) {
+    if (interacao.guildId !== configuracao.idServidor || !interacao.guild) return;
+    const idCanal = interacao.channelId;
+    // Só recusas e falhas respondem ao comando; o sucesso aparece apenas no canal novo.
+    const responder = content => interacao.reply({ content: mensagemComIcone(content, 'aviso'), ...SEM_MENCOES });
     if (emAndamento.has(idCanal)) { await responder('Já existe um nuke em andamento neste canal.'); return; }
     emAndamento.add(idCanal);
     let novo;
     let etapa = 'clonar';
     try {
       const { canal, recusa } = await conferir(interacao.guild, interacao.user.id, idCanal);
-      if (recusa) { await responder(`${recusa} Nada foi apagado.`); return; }
+      if (recusa) { await responder(recusa); return; }
       const motivo = `r!nuke solicitado por ${interacao.user.id}`;
       // clone preserva nome, categoria, permissões e configurações. Só apaga após sucesso.
       novo = await canal.clone({ reason: motivo });
@@ -44,37 +45,22 @@ export function criarManipuladorNuke({ configuracao, registrarErro, prazo, envia
         responsavel: { id: interacao.user.id, user: interacao.user },
         fields: [{ name: 'Canal antigo', value: idCanal }, { name: 'Canal novo', value: novo.id }] }, 'nuke'); }
       catch (erroLog) { registrarErro('Falha no log de nuke', erroLog); }
-      // O comando e o aviso sumiram com o canal antigo; a confirmação só cabe no novo.
+      // O comando sumiu com o canal antigo; o resultado só cabe no novo.
       await novo.send({ content: mensagemComIcone(`Canal recriado por <@${interacao.user.id}>.`, 'limpeza'), ...SEM_MENCOES });
     } catch (erro) {
       registrarErro(etapa === 'avisar' ? `r!nuke recriou o canal como ${novo.id}, mas não conseguiu avisar nele` : 'Falha em r!nuke', erro);
       if (etapa === 'avisar') return;
       const content = {
-        clonar: 'Não consegui criar o novo canal; não solicitei a exclusão do original. Confira as permissões do bot.',
-        posicionar: `Foi criada uma cópia <#${novo?.id}>, mas não consegui colocá-la na posição certa. O canal original não foi apagado. Confira ambos antes de repetir.`,
-        excluir: `Foi criada uma cópia <#${novo?.id}>, mas não consegui confirmar a exclusão do canal antigo. Confira ambos antes de repetir.`,
+        clonar: 'Não consegui recriar o canal. Nada foi apagado. Confira as permissões do bot.',
+        posicionar: `Criei a cópia <#${novo?.id}>, mas não consegui colocá-la no lugar certo. O canal original não foi apagado. Confira os dois antes de tentar de novo.`,
+        excluir: `Criei a cópia <#${novo?.id}>, mas não consegui confirmar se o canal antigo foi apagado. Confira os dois antes de tentar de novo.`,
       }[etapa];
       try { await responder(content); }
       catch (falha) {
         // Sem o canal antigo, a cópia é o único lugar que resta para contar o que houve.
-        try { if (!novo) throw falha; await novo.send({ content: mensagemComIcone(content, 'limpeza'), ...SEM_MENCOES }); }
+        try { if (!novo) throw falha; await novo.send({ content: mensagemComIcone(content, 'aviso'), ...SEM_MENCOES }); }
         catch (ultima) { registrarErro('Falha ao responder ao nuke', ultima); }
       }
     } finally { emAndamento.delete(idCanal); }
-  }
-
-  return {
-    async aoExecutar(interacao) {
-      if (interacao.guildId !== configuracao.idServidor || !interacao.guild) return;
-      const { channelId } = interacao;
-      const { recusa } = await conferir(interacao.guild, interacao.user.id, channelId);
-      if (recusa) { await interacao.reply({ content: mensagemComIcone(recusa, 'aviso') }); return; }
-      await confirmacoes.abrir({ interacao, rotulo: 'Apagar histórico',
-        conteudo: mensagemComIcone('**Isto vai apagar todo o histórico deste canal e recriá-lo do zero. Não dá para desfazer.** Só quem enviou o comando pode confirmar, em até 1 minuto.', 'aviso'),
-        cancelado: 'Nuke cancelado. Nada foi apagado.',
-        expirado: 'O prazo para confirmar acabou. Nada foi apagado. Envie `r!nuke` para tentar de novo.',
-        aoConfirmar: clique => executar(clique, channelId) });
-    },
-    aoInteragir: confirmacoes.aoInteragir,
   };
 }

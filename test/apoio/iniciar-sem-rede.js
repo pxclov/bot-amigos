@@ -39,8 +39,6 @@ Client.prototype.login = async function login() {
   const digitar = (id, content) => this.emit(Events.MessageCreate, canal.messages._add({ id, channel_id: canal.id, guild_id: servidor.id, content, type: 0,
     author: { id: IDS.admin, username: 'admin', discriminator: '0', avatar: null }, embeds: [], attachments: [], mentions: [], mention_roles: [],
     timestamp: '2026-01-01T00:00:00Z' }));
-  const clicar = customId => this.emit(Events.InteractionCreate, { customId, guild: servidor, guildId: servidor.id, user: { id: IDS.admin },
-    isChatInputCommand: () => false, isButton: () => true, update: async () => {}, reply: async () => {}, editReply: async () => {} });
   // Em um canal que não é destino de log: nesses, edições e exclusões são ignoradas.
   const nova = (sequencia, content) => {
     const bruta = mensagemBruta({ id: idEm(Date.now(), sequencia), canal: CANAIS.insta, content });
@@ -55,9 +53,6 @@ Client.prototype.login = async function login() {
     ajuda: await desde(() => digitar('500000000000000001', 'r!ajuda')),
     backup: await desde(() => digitar('500000000000000002', 'r!backup')),
     nuke: await desde(() => digitar('500000000000000003', 'r!nuke')),
-    cancelado: await desde(() => clicar('cmd:cancelar:500000000000000003')),
-    nukeDeNovo: await desde(() => digitar('500000000000000004', 'r!nuke')),
-    confirmado: await desde(() => clicar('cmd:confirmar:500000000000000004')),
   };
   process.stdout.write(`RESULTADO ${JSON.stringify({ ...inicio, comandos, canais: CANAIS, logs, erros })}\n`);
   process.exit(0);

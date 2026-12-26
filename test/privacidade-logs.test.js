@@ -143,7 +143,7 @@ testar('canal privado sem as permissões do bot continua recusado', async () => 
   await c.iniciar();
   verificar.equal(await c.destinoDoLog('moderacao'), null);
   verificar.match(c.erros[0], /permissão ausente EmbedLinks/);
-  verificar.match(await c.canais(), /faltam permissões para o bot/);
+  verificar.match(await c.canais(), /Faltam permissões para o bot/);
 });
 
 testar('canal novo é criado privado, aceito pela checagem e não se repete', async () => {
@@ -170,7 +170,7 @@ testar('repetir r!canais com um canal inseguro não gera duplicatas e volta a us
   verificar.equal(c.canaisCriados().length, 5);
   verificar.equal(await c.destinoDoLog('moderacao'), null);
   c.definirPermissoes(BANS, PRIVADO);
-  verificar.doesNotMatch(await c.canais(), /Bloqueados/);
+  verificar.doesNotMatch(await c.canais(), /pessoas comuns conseguem ver/);
   verificar.equal(await c.destinoDoLog('moderacao'), BANS);
   verificar.equal(c.canaisCriados().length, 5);
 });
@@ -180,7 +180,7 @@ testar('r!canais informa um destino que ficou público depois da inicialização
   await c.iniciar();
   verificar.equal(await c.destinoDoLog('moderacao'), BANS);
   c.definirPermissoes(BANS, []);
-  verificar.match(await c.canais(), /Bloqueados/);
+  verificar.match(await c.canais(), /pessoas comuns conseguem ver/);
   verificar.equal(await c.destinoDoLog('moderacao'), null);
 });
 
@@ -188,7 +188,7 @@ testar('r!canais também confere categorias que só existem por ID, como limpeza
   const c = cenario({ ids: { limpeza: LIMPEZA, status: LIMPEZA }, canais: [{ id: LIMPEZA, name: 'avisos', permission_overwrites: PRIVADO }] });
   await c.iniciar();
   c.definirPermissoes(LIMPEZA, []);
-  verificar.match(await c.canais(), new RegExp(`Bloqueados[\\s\\S]*<#${LIMPEZA}> \\(limpeza\\)[\\s\\S]*<#${LIMPEZA}> \\(status\\)`));
+  verificar.match(await c.canais(), new RegExp(`pessoas comuns conseguem ver[\\s\\S]*<#${LIMPEZA}> \\(limpeza\\)[\\s\\S]*<#${LIMPEZA}> \\(status\\)`));
   verificar.equal(await c.destinoDoLog('limpeza'), null);
   verificar.equal(await c.destinoDoLog('status'), null);
   c.definirPermissoes(LIMPEZA, PRIVADO);
@@ -204,7 +204,7 @@ testar('Instagram público continua funcionando, por ID e pelo nome', async () =
     verificar.equal(c.configuracao.idCanalInstagram, INSTA);
     verificar.equal(c.configuracao.idCargoInstagram, IDS.cargoComum);
     verificar.deepEqual(c.erros, []);
-    verificar.doesNotMatch(await c.canais(), /Bloqueados/);
+    verificar.doesNotMatch(await c.canais(), /pessoas comuns conseguem ver/);
     verificar.equal(c.configuracao.idCanalInstagram, INSTA);
   }
 });

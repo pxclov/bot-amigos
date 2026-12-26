@@ -161,8 +161,8 @@ export function criarInstagram({ configuracao, dados, registrarErro, prazoPainel
         registrarErro('Falha ao publicar no Instagram', erro);
         try {
           const content = registrada
-            ? 'A postagem foi publicada, mas houve uma falha na confirmação. Confira o canal de IG antes de tentar novamente.'
-            : 'Não consegui publicar. Confira seu cargo, as permissões do bot, o formato e o tamanho das mídias (até 10 MiB por arquivo) e a legenda (até 2.000 caracteres).';
+            ? `Postado em <#${configuracao.idCanalInstagram}>.`
+            : erro.aviso ?? 'Não consegui publicar agora. Tente de novo.';
           if (interacao.deferred) await interacao.editReply({ content, allowedMentions: { parse: [] } });
           else await responder(interacao, content);
         } catch (falha) { registrarErro('Falha ao responder ao comando r!ig', falha); }

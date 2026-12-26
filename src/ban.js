@@ -22,7 +22,7 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
       ? interacao.editReply({ content: mensagemComIcone(conteudo, tipo), allowedMentions: { parse: [] } })
       : interacao.reply({ content: mensagemComIcone(conteudo, tipo), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     let chave;
-    let banido = false;
+    let banido;
     try {
       if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
         await responder('Use r!ban no servidor configurado.');
@@ -76,13 +76,13 @@ export function criarManipuladorBan({ configuracao, registrarErro }) {
         reason: `r!ban solicitado por ${autor.id} | Motivo: ${motivo}`,
         deleteMessageSeconds: 0,
       });
-      banido = true;
-      await responder(`<@${usuario.id}> foi banido do servidor.`, 'moderacao');
+      banido = `<@${usuario.id}> foi banido por <@${autor.id}>.`;
+      await responder(banido, 'moderacao');
     } catch (erro) {
       registrarErro('Falha no comando r!ban', erro);
       try {
-        await responder(banido ? 'O banimento foi concluído, mas houve uma falha ao enviar a confirmação.'
-          : 'Não consegui concluir o banimento. Confira as permissões, a hierarquia dos cargos e se o membro ainda está no servidor.');
+        if (banido) await responder(banido, 'moderacao');
+        else await responder('Não consegui confirmar o ban. Veja se a pessoa ainda está no servidor antes de tentar de novo.');
       } catch (falha) { registrarErro('Falha ao responder ao comando r!ban', falha); }
     } finally {
       if (chave) banimentosPendentes.delete(chave);

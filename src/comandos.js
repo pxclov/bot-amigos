@@ -27,17 +27,17 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
   async function avisarResultado(canal, { erro, arquivada, falhas, editadas }, fimBloqueio) {
     const bloqueioAtivo = fimBloqueio ? ' O bloqueio de 10 minutos do eliefi continua ativo.' : '';
     if (erro?.code === 'LIMPEZA_BLOQUEADA') {
-      await avisar(canal, `A limpeza está bloqueada neste canal para os demais usuários até <t:${Math.ceil(erro.fim / 1000)}:R>, ou até o canal ser apagado e recriado. ${arquivada ? 'Novas exclusões foram interrompidas.' : 'Nada foi apagado.'}`);
+      await avisar(canal, `A limpeza está bloqueada neste canal e libera <t:${Math.ceil(erro.fim / 1000)}:R>. ${arquivada ? 'Parei no meio; parte das mensagens pode ter sido apagada.' : 'Nada foi apagado.'}`);
     } else if (erro?.code === 'ARQUIVO_NAO_ENVIADO') {
-      await avisar(canal, `Nada foi apagado: não consegui guardar o arquivo das mensagens no canal de registros. Tente de novo mais tarde ou avise um administrador.${bloqueioAtivo}`);
+      await avisar(canal, `Nada foi apagado, porque não consegui guardar a cópia das mensagens. Tente mais tarde ou avise um administrador.${bloqueioAtivo}`);
     } else if (erro && !arquivada) {
-      await avisar(canal, `A limpeza foi interrompida antes de apagar qualquer mensagem. Confira as permissões do bot e tente o comando novamente.${bloqueioAtivo}`);
+      await avisar(canal, `A limpeza falhou e nada foi apagado. Confira as permissões do bot e tente de novo.${bloqueioAtivo}`);
     } else if (erro) {
-      await avisar(canal, `A limpeza foi interrompida e pode ter apagado parte das mensagens. Confira as permissões do bot e tente o comando novamente.${bloqueioAtivo}`);
+      await avisar(canal, `A limpeza parou no meio e pode ter apagado parte das mensagens. Confira as permissões do bot e tente de novo.${bloqueioAtivo}`);
     } else if (falhas || editadas) {
       await avisar(canal, ['A limpeza terminou, mas',
         [falhas ? `não consegui apagar ${plural(falhas, 'mensagem')}` : '',
-          editadas ? `mantive ${plural(editadas, 'mensagem')} por edição durante a limpeza` : ''].filter(Boolean).join(' e ')].join(' ') + '. Use o comando de novo para tentar o restante.');
+          editadas ? `mantive ${plural(editadas, 'mensagem')} porque o texto mudou durante a limpeza` : ''].filter(Boolean).join(' e ')].join(' ') + '. Use o comando de novo para apagar o resto.');
     }
   }
 
@@ -57,7 +57,7 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
       const membroBot = mensagem.guild.members.me ?? await mensagem.guild.members.fetchMe();
       if (!canal.permissionsFor(membroBot)?.has([PermissionFlagsBits.ViewChannel,
         PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageMessages])) {
-        await avisar(canal, 'Para limpar suas mensagens, preciso de Ver Canal, Ler Histórico de Mensagens e Gerenciar Mensagens neste canal.');
+        await avisar(canal, 'Preciso de Ver Canal, Ler Histórico de Mensagens e Gerenciar Mensagens neste canal.');
         return;
       }
       // Sem ter onde guardar o arquivo, nem vale a pena ler o histórico ou ativar o bloqueio.
@@ -116,7 +116,7 @@ export function criarManipuladorComandos({ configuracao, enviarLog, registrarErr
     }
     const chave = `${canal.id}:${mensagem.author.id}`;
     if (limpezasEmAndamento.has(chave)) {
-      await avisar(canal, 'Já existe uma limpeza sua em andamento neste canal. Espere ela terminar.');
+      await avisar(canal, 'Sua limpeza anterior ainda não terminou. Espere um pouco.');
       return;
     }
     const limpeza = executarLimpeza(mensagem, comando);

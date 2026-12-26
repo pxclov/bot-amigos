@@ -3,6 +3,8 @@ import { dirname } from 'node:path';
 import { mensagemComIcone } from './icones.js';
 import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, escapeMarkdown } from 'discord.js';
 
+const COPIANDO = ' Ainda estou copiando as mensagens; acompanhe com `r!backup`.';
+const INACABADA = 'A recuperação desse canal ficou inacabada. Confira se ele já foi recriado e peça para quem cuida do bot revisar.';
 const TIPOS = [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildCategory];
 
 export function criarComandosBackup() {
@@ -89,6 +91,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
         catch (erro) { registrarErro('Falha no log de backup', erro); }
       }
       let chave;
+      const autoria = `por <@${interacao.user.id}>`;
       try {
         if (!interacao.guild || interacao.guildId !== configuracao.idServidor) {
           await interacao.reply({ content: 'Use este comando no servidor configurado.', flags: MessageFlags.Ephemeral }); return true;
@@ -107,7 +110,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
             await responder('Informe o ID de uma categoria existente neste servidor.'); return true;
           }
           if (ocupados.has(idCategoria) || mensagens?.ocupado(idCategoria) || dados.obter(idCategoria)?.pendente) {
-            await responder('A categoria tem uma recuperação em andamento ou pendente. Resolva isso antes de iniciar o backup geral.'); return true;
+            await responder('Essa categoria tem uma recuperação pendente. Resolva isso antes de fazer o backup.'); return true;
           }
           const bot = await servidor.members.fetchMe({ force: true });
           if (!categoria.permissionsFor(bot)?.has(PermissionFlagsBits.ViewChannel)) {
@@ -120,13 +123,13 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
             if (![ChannelType.GuildText, ChannelType.GuildVoice].includes(canal.type)) motivo = 'tipo não suportado';
             else if (ocupados.has(canal.id) || mensagens?.ocupado(canal.id) || dados.obter(canal.id)?.pendente) motivo = 'recuperação pendente';
             else if (!canal.permissionsFor(bot)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])) motivo = 'sem acesso ao histórico';
-            if (motivo) ignorados.push(`${canal.id}: ${motivo}`);
+            if (motivo) ignorados.push(`<#${canal.id}>: ${motivo}`);
             else selecionados.push(canal);
           }
           dados.salvarVarios([copiarCanal(categoria), ...selecionados.map(copiarCanal)]);
           await registrarAcao("Backup de categoria ativado (histórico em andamento)", idCategoria);
-          const detalhes = ignorados.length ? `\nNão incluídos (${ignorados.length}):\n${ignorados.slice(0, 15).join('\n')}${ignorados.length > 15 ? '\nOutros canais também não foram incluídos; confira as permissões e os tipos.' : ''}` : '';
-          await responder(`Backup da categoria <#${idCategoria}> ativado, com **${selecionados.length} canais**. O histórico e os anexos serão copiados em segundo plano. Consulte r!backup para acompanhar.${detalhes}\nCanais criados ou movidos para a categoria depois precisam de uma nova execução do comando.`, 'backup');
+          const detalhes = ignorados.length ? `\nFicaram de fora:\n${ignorados.slice(0, 15).join('\n')}${ignorados.length > 15 ? `\ne mais ${ignorados.length - 15}` : ''}` : '';
+          await responder(`Backup de <#${idCategoria}> ativado ${autoria}, com ${selecionados.length} ${selecionados.length === 1 ? 'canal' : 'canais'}.${mensagens && selecionados.length ? COPIANDO : ''}${detalhes}`, 'backup');
           // Copia um canal de cada vez para não baixar dezenas de históricos simultaneamente.
           if (mensagens) void (async () => {
             for (const canal of selecionados) {
@@ -146,12 +149,12 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
             if (guardar === false) {
               const salvo = dados.obter(alvo);
               if (!salvo || salvo.idServidor !== servidor.id) { await responder('Esse canal não tem backup.'); return true; }
-              if (salvo.pendente) { await responder('Há uma recuperação pendente. Confira o servidor e o arquivo de backup antes de remover o registro.'); return true; }
-              dados.remover(alvo); await mensagens?.remover(alvo); await registrarAcao("Backup removido", alvo); await responder('Backup e arquivos removidos. Esse canal não será mais guardado.', 'limpeza'); return true;
+              if (salvo.pendente) { await responder(INACABADA); return true; }
+              dados.remover(alvo); await mensagens?.remover(alvo); await registrarAcao("Backup removido", alvo); await responder(`Backup de **${escapeMarkdown(salvo.nome)}** removido ${autoria}.`, 'limpeza'); return true;
             }
-            if (dados.obter(alvo)?.pendente) { await responder('Esse backup tem recuperação pendente e precisa ser revisado.'); return true; }
+            if (dados.obter(alvo)?.pendente) { await responder(INACABADA); return true; }
             const canal = canais.get(alvo);
-            if (!canal || !TIPOS.includes(canal.type)) { await responder('Escolha um canal de texto, voz ou categoria existente. Para apagar um backup antigo, use guardar:false.'); return true; }
+            if (!canal || !TIPOS.includes(canal.type)) { await responder('Escolha um canal de texto, voz ou categoria existente. Para apagar um backup antigo, use `guardar:false`.'); return true; }
             if (mensagens && canal.isTextBased?.()) {
               const bot = await servidor.members.fetchMe();
               if (!canal.permissionsFor(bot)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])) {
@@ -160,7 +163,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
             }
             dados.salvar(copiarCanal(canal));
             await registrarAcao("Backup ativado (histórico em andamento)", canal.id);
-            await responder(`Backup de <#${canal.id}> ativado. O texto e os anexos serão guardados. A cópia do histórico acessível está em andamento; consulte r!backup para ver o progresso.`, 'backup');
+            await responder(`Backup de <#${canal.id}> ativado ${autoria}.${mensagens && canal.isTextBased?.() ? COPIANDO : ''}`, 'backup');
             mensagens?.capturar(canal).catch(erro => registrarErro(`Falha no histórico do canal ${canal.id}`, erro));
             return true;
           }
@@ -168,24 +171,27 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
         }
         async function republicar(origem, destino) {
           if (!mensagens) return;
-          await responder(`Canal disponível: <#${destino.id}>. Republicação das mensagens iniciada em segundo plano. Elas serão enviadas pelo bot com autor e data indicados.`, 'recuperar');
+          await responder(`Canal <#${destino.id}> recuperado ${autoria}. Reenviando as mensagens…`, 'recuperar');
           mensagens.restaurar(origem, destino, interacao.attachmentSizeLimit).then(async resultado => {
             await registrarAcao("Republicação do histórico concluída", `${destino.id}: ${resultado.mensagens} mensagens; ${resultado.falhas} anexos com falha`);
-            await responder(`Recuperação concluída em <#${destino.id}>: ${resultado.mensagens} mensagens arquivadas processadas; ${resultado.falhas} anexos não puderam ser reenviados. Atualize as configurações que usam o ID antigo.`, 'recuperar');
-          }).catch(erro => registrarErro(`Falha ao republicar histórico ${origem}; use r!recuperar id:${origem} para retomar após conferir o erro`, erro));
+            await responder(`Canal <#${destino.id}> recuperado ${autoria}.${resultado.falhas ? ` Não consegui reenviar ${resultado.falhas} ${resultado.falhas === 1 ? 'anexo' : 'anexos'}.` : ''}`, 'recuperar');
+          }, async erro => {
+            registrarErro(`Falha ao republicar histórico ${origem}; use r!recuperar id:${origem} para retomar após conferir o erro`, erro);
+            await responder(`O canal <#${destino.id}> foi recriado, mas o reenvio das mensagens parou no meio. Para continuar, use \`r!recuperar ${origem}\`. Se parar de novo, avise quem cuida do bot.`);
+          }).catch(erro => registrarErro('Falha ao responder sobre a recuperação', erro));
         }
         const existente = id && dados.obter(id);
         if (interacao.commandName === 'recuperar' && existente?.idServidor === servidor.id && existente.restauradoId && mensagens) {
           const destino = canais.get(existente.restauradoId);
-          if (!destino) { await responder('O canal recuperado também foi apagado. Use o backup do novo ID para recuperá-lo.'); return true; }
+          if (!destino) { await responder('O canal recuperado também foi apagado. Procure o backup dele em `r!recuperar`.'); return true; }
           await republicar(id, destino); return true;
         }
         const registros = dados.listar().filter(registro => registro.idServidor === servidor.id);
         const apagados = registros.filter(registro => !canais.has(registro.id) && !registro.restauradoId);
         if (interacao.commandName === 'recuperar' && id) {
           const salvo = apagados.find(registro => registro.id === id);
-          if (!salvo) { await responder('Não há backup recuperável de um canal apagado com esse ID.'); return true; }
-          if (ocupados.has(id) || salvo.pendente) { await responder('Recuperação já iniciada. Confira se o canal foi criado; uma tentativa interrompida exige revisão para evitar duplicatas.'); return true; }
+          if (!salvo) { await responder('Não achei backup de um canal apagado com esse ID.'); return true; }
+          if (ocupados.has(id) || salvo.pendente) { await responder(salvo.pendente && !ocupados.has(id) ? INACABADA : 'Esse canal já está sendo recuperado. Aguarde.'); return true; }
           ocupados.add(id); chave = id;
           const bot = await servidor.members.fetchMe({ force: true });
           if (!bot.permissions.has([PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageRoles])) {
@@ -207,7 +213,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
             idCategoria = registroCategoria.restauradoId;
           }
           if (salvo.categoria && (!categoria || categoria.type !== ChannelType.GuildCategory)) {
-            await responder('Recupere a categoria original primeiro. Se ela não tiver backup, será necessário revisar a estrutura manualmente.'); return true;
+            await responder('Recupere primeiro a categoria desse canal. Sem backup dela, não consigo recriá-lo.'); return true;
           }
           dados.salvar({ ...salvo, pendente: true });
           let novo;
@@ -226,7 +232,7 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
           dados.salvar(copiarCanal(novo));
           await registrarAcao("Canal recuperado do backup", `${id} → ${novo.id}`);
           if (mensagens) await republicar(id, novo);
-          else await responder(`Canal recriado: <#${novo.id}>. Novo ID: ${novo.id}. Atualize referências ao ID antigo na configuração dos bots.`, 'recuperar');
+          else await responder(`Canal <#${novo.id}> recuperado ${autoria}.`, 'recuperar');
           return true;
         }
         const lista = interacao.commandName === 'recuperar' ? apagados : registros;
@@ -241,11 +247,14 @@ export function criarBackup({ dados, configuracao, registrarErro, mensagens, env
             linhas[indice] += ` | ${resumo.mensagens} msgs, ${resumo.arquivos} arquivos, ${resumo.falhas} falhas${resumo.capturando ? ' (copiando)' : resumo.erroHistorico ? ' (histórico incompleto)' : ''}`;
           }
         }
-        await responder(linhas.length ? `**Backups — página ${pagina}/${paginas}**\n${linhas.join('\n')}\n\nUse r!recuperar id:ID para recriar um canal apagado. Use pagina para ver outras páginas.`
-          : 'Nenhum canal nesta lista. Ative backups antes da exclusão usando r!backup canal:#canal guardar:true.', interacao.commandName === 'recuperar' ? 'recuperar' : 'backup');
+        const vazia = interacao.commandName === 'recuperar' ? 'Nenhum canal apagado com backup.'
+          : 'Nenhum backup ainda. Para guardar um canal, use `r!backup #canal true`.';
+        const dicas = [apagados.length ? 'Para recriar um canal apagado: `r!recuperar ID`.' : '',
+          pagina < paginas ? `Próxima página: \`r!${interacao.commandName} pagina:${pagina + 1}\`.` : ''].filter(Boolean).join('\n');
+        await responder(linhas.length ? `**Backups — página ${pagina}/${paginas}**\n${linhas.join('\n')}${dicas && `\n\n${dicas}`}` : vazia, interacao.commandName === 'recuperar' ? 'recuperar' : 'backup');
       } catch (erro) {
         registrarErro('Falha nos backups de canais', erro);
-        try { await responder('Não consegui concluir a operação. Confira os logs do bot; se houve uma tentativa de recuperação, verifique se o canal já foi criado antes de repetir.'); }
+        try { await responder(chave ? 'A recuperação falhou. Confira se o canal foi criado antes de tentar de novo.' : 'Não consegui concluir. Confira em `r!backup` antes de tentar de novo.'); }
         catch (falha) { registrarErro('Falha ao responder sobre backups', falha); }
       } finally { if (chave) ocupados.delete(chave); }
       return true;

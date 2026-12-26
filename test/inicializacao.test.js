@@ -65,12 +65,9 @@ testar('src/index.js inicia sem a economia, usa o Instagram público, não manda
   verificar.deepEqual(comandos.backup.map(({ method, body }) => [method, body.message_reference?.message_id]),
     [['POST', '500000000000000002'], ['PATCH', undefined]]);
   verificar.equal(comandos.backup[0].body.content, 'Processando…');
-  verificar.match(comandos.backup[1].body.content, /Nenhum canal nesta lista/);
-  verificar.deepEqual(comandos.nuke.map(({ method, body }) => [method, body.components[0].components.map(botao => botao.label)]),
-    [['POST', ['Apagar histórico', 'Cancelar']]]);
-  verificar.deepEqual(comandos.cancelado, []);
-  const [clone, posicao, exclusao, aviso] = comandos.confirmado;
-  verificar.equal(comandos.confirmado.length, 4);
+  verificar.match(comandos.backup[1].body.content, /Nenhum backup ainda/);
+  const [clone, posicao, exclusao, aviso] = comandos.nuke;
+  verificar.equal(comandos.nuke.length, 4);
   verificar.deepEqual([clone.method, clone.body.name], ['POST', '・bans']);
   verificar.equal(posicao.method, 'PATCH');
   verificar.deepEqual([exclusao.method, exclusao.rota], ['DELETE', `/channels/${canais.publico}`]);

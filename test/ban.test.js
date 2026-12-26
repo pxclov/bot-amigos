@@ -46,7 +46,7 @@ testar('r!ban bane o alvo correto, preserva mensagens e registra solicitante e m
   await c.executar(c.interacao);
   verificar.deepEqual(c.bans, [{ id: 'alvo', reason: 'r!ban solicitado por autor | Motivo: Quebra de regras', deleteMessageSeconds: 0 }]);
   verificar.equal(c.respostas[0].flags, MessageFlags.Ephemeral);
-  verificar.match(c.respostas.at(-1).content, /foi banido/);
+  verificar.match(c.respostas.at(-1).content, /foi banido por <@[^>]+>\.$/);
   verificar.deepEqual(c.respostas.at(-1).allowedMentions, { parse: [] });
   const logs = [];
   const manipuladores = criarManipuladores({ configuracao: c.configuracao, enviarLog: async (dados, categoria) => logs.push({ dados, categoria }), registrarErro: () => {} });
@@ -127,7 +127,7 @@ testar('r!ban impede bans simultâneos do mesmo alvo e libera o bloqueio após f
   verificar.match(c.respostas.at(-1).content, /em andamento/);
   falhar(new Error('Sem permissão'));
   await primeira;
-  verificar.match(c.respostas.at(-1).content, /Não consegui concluir/);
+  verificar.match(c.respostas.at(-1).content, /Não consegui confirmar o ban/);
   c.servidor.members.ban = async (id, opcoes) => c.bans.push({ id, ...opcoes });
   await c.executar(c.interacao);
   verificar.equal(c.bans.length, 1);
@@ -138,5 +138,5 @@ testar('r!ban não anuncia falha no ban nem repete a ação quando a confirmaç�
   c.interacao.editReply = async resposta => { if (++tentativas === 1) throw new Error('Resposta indisponível'); c.respostas.push(resposta); };
   await c.executar(c.interacao);
   verificar.equal(c.bans.length, 1);
-  verificar.match(c.respostas.at(-1).content, /banimento foi concluído/);
+  verificar.match(c.respostas.at(-1).content, /foi banido por/);
 });

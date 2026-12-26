@@ -144,7 +144,7 @@ testar('ignora uma segunda limpeza simultânea do mesmo autor no canal', async (
   await cenario.executar({ ...cenario.comando, id: '1001', delete: async () => cenario.apagadas.push('1001') });
   verificar.equal(chamadas, 1);
   verificar.deepEqual(cenario.apagadas, []);
-  verificar.match(cenario.avisos[0].content, /em andamento/);
+  verificar.match(cenario.avisos[0].content, /anterior ainda não terminou/);
   liberar();
   await primeira;
   verificar.deepEqual(cenario.apagadas, ['1000']);
@@ -157,7 +157,7 @@ testar('se o histórico não puder ser lido, nem a mensagem do comando é apagad
     await cenario.executar({ ...cenario.comando, content });
     verificar.deepEqual(cenario.apagadas, []);
     verificar.equal(cenario.arquivos.length, 0);
-    verificar.match(cenario.avisos[0].content, /interrompida antes de apagar/);
+    verificar.match(cenario.avisos[0].content, /falhou e nada foi apagado/);
   }
 });
 
@@ -176,7 +176,7 @@ testar('falha parcial não anuncia sucesso e libera o usuário para tentar novam
   cenario.canal.messages.fetch = async () => { throw new Error('Sem acesso'); };
   await cenario.executar(cenario.comando);
   verificar.equal(cenario.registros.length, 0);
-  verificar.match(cenario.avisos[0].content, /interrompida/);
+  verificar.match(cenario.avisos[0].content, /falhou|parou no meio/);
   cenario.canal.messages.fetch = consultar;
   await cenario.executar(cenario.comando);
   verificar.equal(cenario.registros.length, 1);

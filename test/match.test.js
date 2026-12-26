@@ -9,7 +9,7 @@ testar('match entrega resultado antes da imagem e preserva porcentagem se a gera
  const respostas=[];const evento={guildId:'s',guild:{},user:{id:'a',username:'Ana'},commandName:'match',isChatInputCommand:()=>true,options:{getUser:()=>({id:'b',username:'Bia'})},deferReply:async()=>{evento.deferred=true;},editReply:async r=>respostas.push(r)};
  await criarManipuladorMatch({configuracao:{idServidor:'s'},registrarErro:()=>{},obterAvatar:async()=>null,gerarImagem:()=>new Promise(()=>{}),prazoImagem:10})(evento);
  verificar.match(respostas[0].content,/Preparando a imagem/);
- verificar.match(respostas.at(-1).content,/não ficou disponível a tempo/);
+ verificar.match(respostas.at(-1).content,/não ficou pronta a tempo/);
  verificar.equal(respostas[0].content.match(/\*\*\d+%\*\*/)[0],respostas.at(-1).content.match(/\*\*\d+%\*\*/)[0]);
 });
 

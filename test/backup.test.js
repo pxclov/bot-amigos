@@ -15,6 +15,18 @@ testar('backup é opt-in, acompanha mudanças e pode ser removido',async()=>{con
 testar('recuperar lista só apagados e restaura permissões sem duplicar',async()=>{const c=cenario();c.dados.salvar(copiarCanal(c.canal));c.evento.commandName='recuperar';await c.backup.aoInteragir(c.evento);verificar.match(c.respostas.at(-1).content,/Nenhum/);c.canais.delete('10');await c.backup.aoInteragir(c.evento);verificar.match(c.respostas.at(-1).content,/privado/);c.opcoes.id='10';await c.backup.aoInteragir(c.evento);await c.backup.aoInteragir(c.evento);verificar.equal(c.criados.length,1);verificar.equal(c.criados[0].permissionOverwrites[0].deny,1024n);verificar.equal(c.dados.obter('10').restauradoId,'20');verificar.ok(c.dados.obter('20'));});
 testar('sem administrador, sem cargo de permissão ou sem categoria não recria canal',async()=>{for(const tipo of ['admin','cargo','categoria']){const c=cenario();const salvo=copiarCanal(c.canal);if(tipo==='admin')c.semAdmin();if(tipo==='cargo')c.cargos.clear();if(tipo==='categoria')salvo.categoria='ausente';c.dados.salvar(salvo);c.canais.clear();c.evento.commandName='recuperar';c.opcoes.id='10';await c.backup.aoInteragir(c.evento);verificar.equal(c.criados.length,0);}});
 testar('timeout ambíguo deixa recuperação pendente e impede duplicação após reinício',async()=>{const c=cenario();c.dados.salvar(copiarCanal(c.canal));c.canais.clear();c.evento.commandName='recuperar';c.opcoes.id='10';let tentativas=0;c.servidor.channels.create=async()=>{tentativas++;throw new Error('timeout');};await c.backup.aoInteragir(c.evento);const novo=criarBackup({dados:c.dados,configuracao:{idServidor:'s'},registrarErro:()=>{}});await novo.aoInteragir(c.evento);verificar.equal(tentativas,1);verificar.equal(c.dados.obter('10').pendente,true);});
+testar('respostas de backup dizem só o resultado e quem fez',async()=>{
+ const c=cenario();c.opcoes.canal=c.canal;c.opcoes.guardar=true;await c.backup.aoInteragir(c.evento);verificar.equal(c.respostas.at(-1).content,'☁️ Backup de <#10> ativado por <@autor>.');
+ c.opcoes.guardar=false;await c.backup.aoInteragir(c.evento);verificar.equal(c.respostas.at(-1).content,'🗑️ Backup de **privado** removido por <@autor>.');
+});
+testar('recuperação conta os anexos perdidos e avisa quando o reenvio para no meio',async()=>{
+ const recuperar=async restaurar=>{const c=cenario();c.dados.salvar(copiarCanal(c.canal));c.canais.clear();c.evento.commandName='recuperar';c.opcoes.id='10';
+  const backup=criarBackup({dados:c.dados,configuracao:{idServidor:'s'},registrarErro:()=>{},mensagens:{ocupado:()=>false,restaurar}});
+  await backup.aoInteragir(c.evento);await new Promise(setImmediate);return c.respostas.at(-1).content;};
+ verificar.equal(await recuperar(async()=>({mensagens:5,falhas:0})),'🔄 Canal <#20> recuperado por <@autor>.');
+ verificar.match(await recuperar(async()=>({mensagens:5,falhas:2})),/Não consegui reenviar 2 anexos/);
+ verificar.match(await recuperar(async()=>{throw new Error('segredo');}),/<#20> foi recriado, mas o reenvio das mensagens parou no meio[^]*r!recuperar 10/);
+});
 testar('comandos limitam administração e tipos suportados',()=>{for(const comando of criarComandosBackup()){verificar.equal(comando.toJSON().default_member_permissions,String(PermissionFlagsBits.Administrator));}});
 testar('backup persiste após reiniciar e não ignora arquivo corrompido',async contexto=>{
  const fs=await import('node:fs');const os=await import('node:os');const path=await import('node:path');
@@ -27,7 +39,7 @@ testar('backupgeral guarda a categoria e seus canais, sem incluir outra categori
  c.canal.parentId=id;c.canal.permissionsFor=()=>({has:()=>true});c.canais.set(id,categoria);
  c.canais.set('11',{...c.canal,id:'11',type:ChannelType.GuildVoice});c.canais.set('12',{...c.canal,id:'12',parentId:'outra'});c.canais.set('13',{...c.canal,id:'13',permissionsFor:()=>({has:()=>false})});c.canais.set('14',{...c.canal,id:'14',type:ChannelType.GuildForum});
  c.evento.commandName='backupgeral';c.opcoes.categoria_id=id;const capturados=[];const backup=criarBackup({dados:c.dados,configuracao:{idServidor:'s'},registrarErro:()=>{},mensagens:{ocupado:()=>false,capturar:async canal=>capturados.push(canal.id)}});
- await backup.aoInteragir(c.evento);await Promise.resolve();verificar.deepEqual(c.dados.listar().map(r=>r.id).sort(),['10','11',id].sort());verificar.deepEqual(capturados,['10','11']);verificar.match(c.respostas.at(-1).content,/Não incluídos \(2\)/);
+ await backup.aoInteragir(c.evento);await Promise.resolve();verificar.deepEqual(c.dados.listar().map(r=>r.id).sort(),['10','11',id].sort());verificar.deepEqual(capturados,['10','11']);verificar.match(c.respostas.at(-1).content,/ativado por <@autor>, com 2 canais\.[^]*Ficaram de fora:\n<#13>[^\n]*\n<#14>[^\n]*$/);
 });
 testar('backupgeral recusa ID inválido, canal comum e usuário sem administrador',async()=>{
  for(const tipo of ['invalido','texto','admin']){const c=cenario();const id='123456789012345678';c.evento.commandName='backupgeral';c.opcoes.categoria_id=tipo==='invalido'?'abc':id;c.canais.set(id,{...c.canal,id,type:tipo==='texto'?ChannelType.GuildText:ChannelType.GuildCategory});if(tipo==='admin')c.semAdmin();await c.backup.aoInteragir(c.evento);verificar.equal(c.dados.listar().length,0);}
@@ -48,6 +60,6 @@ testar('cadeia de categorias cíclica ou de outro servidor não permite recupera
   c.dados.salvar({...copiarCanal(c.canal),categoria:'1'});c.canais.clear();
   if(outroServidor)c.canais.set('2',{...c.canal,id:'2',type:ChannelType.GuildCategory});
   c.evento.commandName='recuperar';c.opcoes.id='10';await c.backup.aoInteragir(c.evento);
-  verificar.equal(c.criados.length,0);verificar.match(c.respostas.at(-1).content,/Recupere a categoria/);
+  verificar.equal(c.criados.length,0);verificar.match(c.respostas.at(-1).content,/Recupere primeiro a categoria/);
  }
 });
