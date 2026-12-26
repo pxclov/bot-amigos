@@ -126,7 +126,7 @@ export function criarEstadoLogs({ cliente, configuracao, registrarErro, informar
       return;
     }
     if (!online()) return;
-    quedaAvisada = false;
+    const recuperando = quedaAvisada;
     const { me } = obterServidor().members;
     for (const id of semMudanca()) {
       const canal = encontrados.get(id);
@@ -134,6 +134,11 @@ export function criarEstadoLogs({ cliente, configuracao, registrarErro, informar
         : { motivo: 'o canal foi excluído, não é de texto, está em outro servidor ou o bot não tem acesso', invalido: true };
       publicar(id, problema ? 'inseguro' : 'seguro', problema ?? {});
       entrada(id).validadoEm = Date.now();
+    }
+    if (recuperando && destinos().every(id => entrada(id).estado !== 'pendente')) {
+      const seguros = destinos().filter(id => entrada(id).estado === 'seguro').length;
+      informar(`Conexão restabelecida e canais revalidados: ${seguros} liberados; ${destinos().length - seguros} bloqueados.`);
+      quedaAvisada = false;
     }
   }
 
@@ -181,7 +186,14 @@ export function criarEstadoLogs({ cliente, configuracao, registrarErro, informar
     ouvir(Events.GuildMemberAdd, aoMudarMembro);
     ouvir(Events.GuildMemberRemove, aoMudarMembro);
     ouvir(Events.GuildUpdate, (antigo, novo) => { if (doServidor(novo) && antigo.ownerId !== novo.ownerId) invalidar(); });
-    for (const evento of [Events.ShardDisconnect, Events.ShardReconnecting]) ouvir(evento, () => { conectado = false; cair(); });
+    ouvir(Events.ShardDisconnect, (evento, id) => {
+      informar(`Gateway desconectado: shard=${id ?? 'desconhecido'}; código=${evento?.code ?? 'desconhecido'}; encerramento normal=${evento?.wasClean ?? 'desconhecido'}.`);
+      conectado = false; cair();
+    });
+    ouvir(Events.ShardReconnecting, id => {
+      informar(`Gateway reconectando: shard=${id ?? 'desconhecido'}.`);
+      conectado = false; cair();
+    });
     for (const evento of [Events.ShardResume, Events.ShardReady]) ouvir(evento, aoVoltar);
     for (const evento of [Events.GuildUnavailable, Events.GuildDelete]) ouvir(evento, servidor => { if (doServidor(servidor)) cair(); });
     for (const evento of [Events.GuildAvailable, Events.GuildCreate]) {

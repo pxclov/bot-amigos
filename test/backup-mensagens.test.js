@@ -49,7 +49,7 @@ testar('download recusa origens externas e protocolos locais antes de acessar a 
 testar('download salva bytes completos por streaming e descarta arquivo incompleto',async contexto=>{
  const c=await cenario(contexto);contexto.mock.method(globalThis,'fetch',async()=>new Response('foto'));
  const destino=join(c.pasta,'arquivo.bin');await baixarArquivoBackup('https://cdn.discordapp.com/attachments/teste',destino,4);verificar.equal(await readFile(destino,'utf8'),'foto');
- const incompleto=join(c.pasta,'incompleto.bin');await verificar.rejects(baixarArquivoBackup('https://cdn.discordapp.com/attachments/teste',incompleto,20),/incompleto/);await verificar.rejects(stat(incompleto));await verificar.rejects(stat(incompleto+'.tmp'));
+ const incompleto=join(c.pasta,'incompleto.bin');await verificar.rejects(baixarArquivoBackup('https://cdn.discordapp.com/attachments/teste',incompleto,20),/esperado=20 bytes; recebido=4 bytes; HTTP=200/);await verificar.rejects(stat(incompleto));await verificar.rejects(stat(incompleto+'.tmp'));
 });
 
 testar('recuperação aguarda anexos em andamento e mensagens aceitas na fila',async contexto=>{

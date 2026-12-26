@@ -20,7 +20,7 @@ export async function baixarArquivoBackup(url, caminho, tamanho) {
   } });
   try {
     await pipeline(Readable.fromWeb(resposta.body), limitar, createWriteStream(`${caminho}.tmp`));
-    if (tamanho !== undefined && recebidos !== tamanho) throw new Error('Download incompleto');
+    if (tamanho !== undefined && recebidos !== tamanho) throw new Error(`Download incompleto: esperado=${tamanho} bytes; recebido=${recebidos} bytes; HTTP=${resposta.status}; content-length=${resposta.headers.get('content-length') ?? 'ausente'}; content-encoding=${resposta.headers.get('content-encoding') ?? 'ausente'}; origem=${endereco.hostname}`);
     await rename(`${caminho}.tmp`, caminho);
   } finally { await rm(`${caminho}.tmp`, { force: true }); }
 }

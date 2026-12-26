@@ -350,3 +350,13 @@ testar('encerrar remove timers e listeners e bloqueia os logs', async contexto =
   verificar.equal(c.consultas(), consultas);
   await verificarBloqueado(c, 0);
 });
+
+ testar('diagnóstico informa código da queda e retomada somente após revalidar', async contexto => {
+  const c = await cenario(contexto);
+  c.cliente.emit(Events.ShardDisconnect, { code: 1006, wasClean: false }, 0);
+  verificar.ok(c.informes.some(texto => texto.includes('código=1006')));
+  c.cliente.emit(Events.ShardResume, 0, 0);
+  verificar.ok(!c.informes.some(texto => texto.includes('canais revalidados')));
+  await c.passar(AGRUPAR_MS);
+  verificar.ok(c.informes.some(texto => texto.includes('1 liberados; 0 bloqueados')));
+ });
